@@ -1165,6 +1165,12 @@
       return Boolean(o.actualSalesRep && String(o.actualSalesRep).trim() !== '' && o.actualSalesRep !== o.salesRep);
     }
 
+    // 取得實際歸屬業務（若有填寫實際簽訂業務則優先採用，供業代週期統計使用）
+    function getEffectiveSalesRep(o) {
+      const actual = (o.actualSalesRep || '').trim();
+      return actual || (o.salesRep || '').trim();
+    }
+
     function isCancelled(o) {
       return o.status === '退購' || o.noteFlag === '退';
     }
@@ -2042,19 +2048,26 @@
 
       document.getElementById('cycleMonthTitle').textContent = `${currentRocYear}年 ${MONTHS[m]}`;
       document.getElementById('cycleRangeDesc').textContent =
-        `計算週期：${startExclusive.getFullYear()}/${startExclusive.getMonth() + 1}/26 ～ ${endInclusive.getFullYear()}/${endInclusive.getMonth() + 1}/25（1:1 復刻原檔 AF~AJ 欄公式）`;
+        `計算週期：${startExclusive.getFullYear()}/${startExclusive.getMonth() + 1}/26 ～ ${endInclusive.getFullYear()}/${endInclusive.getMonth() + 1}/25（有填「實際業務」時自動歸算實際業務週期）`;
 
-      const reps = [...new Set([...settings.salesReps, ...orders.map(o => o.salesRep).filter(Boolean)])];
+      const reps = [...new Set([
+        ...settings.salesReps,
+        ...orders.map(o => o.salesRep).filter(Boolean),
+        ...orders.map(o => o.actualSalesRep).filter(Boolean)
+      ])];
       const tbody = document.getElementById('cycleTableBody');
 
       tbody.innerHTML = reps.map(rep => {
-        const repOrders = orders.filter(o => o.salesRep === rep);
-        const cycleOrders = repOrders.filter(o => {
+        // 週期收單以「實際簽訂業務（若有填）」為主，未填則計入帳面業代
+        const cycleScopeOrders = orders.filter(o => getEffectiveSalesRep(o) === rep);
+        const cycleOrders = cycleScopeOrders.filter(o => {
           const d = parseDateSafe(o.orderDate);
           return d && d > startExclusive && d <= endInclusive;
         });
         const cnt = cycleOrders.length;
-        const platedCnt = repOrders.filter(o => isPlated(o)).length;
+        const swappedInCnt = cycleOrders.filter(o => isSwappedDeal(o)).length;
+        // 本月已領牌維持帳面業代統計
+        const platedCnt = orders.filter(o => o.salesRep === rep && isPlated(o)).length;
         const needMakeup = Math.max(0, Math.ceil(30 / 8) - cnt);
 
         let lastDateStr = '-';
@@ -2073,10 +2086,14 @@
           }
         }
 
+        const swappedTag = swappedInCnt > 0
+          ? `<span class="ml-1 px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold">含互掛${swappedInCnt}</span>`
+          : '';
+
         return `
           <tr class="hover:bg-slate-50">
             <td class="px-3 py-2.5 font-bold text-slate-900">${escapeHtml(rep)}</td>
-            <td class="px-3 py-2.5 text-center font-mono font-bold text-blue-700">${cnt}</td>
+            <td class="px-3 py-2.5 text-center font-mono font-bold text-blue-700">${cnt}${swappedTag}</td>
             <td class="px-3 py-2.5 font-mono text-slate-600">${lastDateStr}</td>
             <td class="px-3 py-2.5 text-center">${diffHtml}</td>
             <td class="px-3 py-2.5 text-center font-mono font-bold ${needMakeup > 0 ? 'text-rose-600' : 'text-emerald-600'}">${needMakeup}</td>
