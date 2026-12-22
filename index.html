@@ -1090,26 +1090,54 @@ function doPost(e) {
       return (o.note || '').includes('領牌車') || (o.status || '').includes('領牌車');
     }
 
+    // 嚴格驗證是否為真實車牌號碼（避免中文字或「訂單、退購、新車殘單、未領牌」誤判成已領牌）
+    function hasValidPlate(val) {
+      const s = String(val || '').trim().toUpperCase();
+      if (!s) return false;
+      if (/[\u4e00-\u9fff]/.test(s)) return false;
+      const digits = s.replace(/\D/g, '');
+      return /^[A-Z0-9-]{4,10}$/.test(s) && digits.length >= 3;
+    }
+
+    // 嚴格驗證是否為真實領牌日期（避免非日期文字誤判成已領牌）
+    function hasValidPlateDate(val) {
+      const s = String(val || '').trim();
+      if (!s) return false;
+      if (/[\u4e00-\u9fff]/.test(s)) return false;
+      return /^\d{2,4}[-/.]\d{1,2}([-/.]\d{1,2})?$/.test(s);
+    }
+
     // 單一歸類函式：每筆訂單只會歸屬 7 大狀態之一（互不重疊）
     // 回傳值：'plated' | 'allocated' | 'waitAlloc' | 'canPlate' | 'issue' | 'cancelled' | 'blocked'
     function getOrderStatCategory(o) {
       const st = (o.status || '').trim();
       const nt = (o.note || '').trim();
+      const allText = `${st} ${nt}`;
 
-      // 1. 優先判定明確的異常／終止狀態（狀態欄或註記欄）
-      if (st.includes('退訂') || nt.includes('退訂')) return 'cancelled';
-      if (st.includes('不可') || nt.includes('不可')) return 'blocked';
-      if (st.includes('問題') || st.includes('作廢') || nt.includes('問題') || nt.includes('作廢')) return 'issue';
+      // 1. 優先判定明確的異常／終止狀態（退訂、退購、退單、取消、不可、問題、作廢）
+      if (/(退訂|退購|退單|取消)/.test(allText)) return 'cancelled';
+      if (allText.includes('不可')) return 'blocked';
+      if (/(問題|作廢)/.test(allText)) return 'issue';
 
       // 2. 優先依「狀態 (C 欄)」明確選項歸類，絕不與其他狀態混淆
-      if (st.includes('已領牌') || st.includes('已交車')) return 'plated';
-      if (st.includes('可領牌') || st.includes('送領牌')) return 'canPlate';
+      if (/(已領牌|已交車|領牌完成)/.test(st) || st === '已領' || st === '領牌') return 'plated';
+      if (/(可領牌|送領牌)/.test(st)) return 'canPlate';
       if (st.includes('已配車')) return 'allocated';
-      if (st.includes('待配車')) return 'waitAlloc';
+      if (/(待配車|未配車|訂單|新車殘單|殘單|未領牌|新單)/.test(st)) {
+        if (st.includes('待配車') || st.includes('未配車')) return 'waitAlloc';
+        if (Boolean((o.vin || '').trim()) || nt.includes('已配車')) return 'allocated';
+        return 'waitAlloc';
+      }
 
-      // 3. 若狀態欄為空或自訂名稱，則依車牌／領牌日／註記／車身號碼推斷
-      if (Boolean((o.plate || '').trim()) || Boolean((o.plateDate || '').trim())) return 'plated';
-      if (nt.includes('可領牌') || nt.includes('送領牌')) return 'canPlate';
+      // 3. 若狀態欄為空，但註記標示為訂單或新車殘單且無真實車牌，絕不歸類為已領牌
+      if (/(新車殘單|殘單|訂單|未領牌)/.test(nt) && !hasValidPlate(o.plate)) {
+        if (Boolean((o.vin || '').trim()) || nt.includes('已配車')) return 'allocated';
+        return 'waitAlloc';
+      }
+
+      // 4. 嚴格驗證真實車牌或真實領牌日，才歸類為已領牌
+      if (hasValidPlate(o.plate) || hasValidPlateDate(o.plateDate)) return 'plated';
+      if (/(可領牌|送領牌)/.test(nt)) return 'canPlate';
       if (Boolean((o.vin || '').trim()) || nt.includes('已配車')) return 'allocated';
       return 'waitAlloc';
     }
@@ -1355,7 +1383,7 @@ function doPost(e) {
       { key: 'waitAlloc', label: '待配車', color: 'amber', icon: 'clock' },
       { key: 'canPlate', label: '可/送領牌', color: 'indigo', icon: 'file-check-2' },
       { key: 'issue', label: '問題/作廢', color: 'rose', icon: 'alert-circle' },
-      { key: 'cancelled', label: '退訂', color: 'slate', icon: 'x-circle' },
+      { key: 'cancelled', label: '退訂/退購', color: 'slate', icon: 'x-circle' },
       { key: 'blocked', label: '不可', color: 'orange', icon: 'ban' }
     ];
 
@@ -1653,7 +1681,7 @@ function doPost(e) {
       if (s.includes('可領牌')) return 'bg-indigo-100 text-indigo-800 border-indigo-200';
       if (s.includes('問題') || s.includes('作廢')) return 'bg-rose-100 text-rose-800 border-rose-200';
       if (s.includes('不可')) return 'bg-orange-100 text-orange-800 border-orange-200';
-      if (s.includes('退訂')) return 'bg-slate-200 text-slate-600 border-slate-300';
+      if (/(退訂|退購|退單|取消)/.test(s)) return 'bg-slate-200 text-slate-600 border-slate-300';
       return 'bg-amber-100 text-amber-800 border-amber-200';
     }
 
@@ -2814,34 +2842,34 @@ function doPost(e) {
               return i >= 0 && row[i] !== undefined ? String(row[i]).trim() : '';
             };
 
+            const hasDetectedHeader = [col.sales, col.model, col.customer, col.status].filter(i => i >= 0).length >= 2;
+
             for (let r = headerIdx + 1; r < rows.length; r++) {
               const row = rows[r];
-              const customer = getV(row, col.customer, 5);
-              const sales = getV(row, col.sales, 0);
-              const model = getV(row, col.model, 3);
+              const customer = getV(row, col.customer, hasDetectedHeader ? -1 : 5);
+              const sales = getV(row, col.sales, hasDetectedHeader ? -1 : 0);
+              const model = getV(row, col.model, hasDetectedHeader ? -1 : 3);
               if (!customer && !sales && !model) continue;
+              // 略過 Excel 內的小計／合計／總計列
+              if (/^(小計|合計|總計|本月合計|新車小計|領牌車小計)$/.test(sales) || /^(小計|合計|總計)$/.test(customer)) continue;
+
+              const rawPlate = getV(row, col.plate, hasDetectedHeader ? -1 : 7).toUpperCase();
+              const rawPlateDate = excelDateToISO(col.plateDate >= 0 ? row[col.plateDate] : (hasDetectedHeader ? '' : row[10]));
 
               const ord = {
                 id: uid(),
                 sales,
                 actualSales: getV(row, col.actualSales),
-                note: getV(row, col.note, 1),
-                status: getV(row, col.status, 2),
+                note: getV(row, col.note, hasDetectedHeader ? -1 : 1),
+                status: getV(row, col.status, hasDetectedHeader ? -1 : 2),
                 model,
-                color: getV(row, col.color, 4),
+                color: getV(row, col.color, hasDetectedHeader ? -1 : 4),
                 customer: customer || '(未填車主)',
-                vin: getV(row, col.vin, 6).toUpperCase(),
-                plate: getV(row, col.plate, 7).toUpperCase(),
-                orderDate: excelDateToISO(col.orderDate >= 0 ? row[col.orderDate] : row[8]),
-                deliveryDate: excelDateToISO(col.deliveryDate >= 0 ? row[col.deliveryDate] : row[9]),
-                plateDate: excelDateToISO(col.plateDate >= 0 ? row[col.plateDate] : row[10]),
-                price: getV(row, col.price, 11),
-                deposit: getV(row, col.deposit, 12),
-                loan: getV(row, col.loan, 13),
-                insurance: getV(row, col.insurance, 14),
-                accessories: getV(row, col.accessories, 15),
-                source: getV(row, col.source, 16),
-                phone: getV(row, col.phone, 17),
+                vin: getV(row, col.vin, hasDetectedHeader ? -1 : 6).toUpperCase(),
+                plate: rawPlate,
+                orderDate: excelDateToISO(col.orderDate >= 0 ? row[col.orderDate] : (hasDetectedHeader ? '' : row[8])),
+                deliveryDate: excelDateToISO(col.deliveryDate >= 0 ? row[col.deliveryDate] : (hasDetectedHeader ? '' : row[9])),
+                plateDate: rawPlateDate,
                 warranty: getV(row, col.warranty, 18),
                 tradeIn: getV(row, col.tradeIn, 19),
                 adminNote: getV(row, col.adminNote, 20)
