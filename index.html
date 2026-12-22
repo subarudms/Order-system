@@ -76,6 +76,13 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
+        <!-- 歷年總搜尋 -->
+        <button onclick="openGlobalSearchModal()" title="跨年度/跨月份總搜尋（支援車牌純數字搜尋）"
+          class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-xs font-bold text-slate-950 shadow-sm transition">
+          <i data-lucide="search" class="w-4 h-4"></i>
+          <span>總搜尋</span>
+        </button>
+
         <!-- 快速新增訂單 (頂部常駐) -->
         <button onclick="openOrderModal()" title="新增一筆訂單"
           class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 active:scale-95 text-xs font-bold text-white shadow-sm transition">
@@ -1046,6 +1053,48 @@
     </div>
   </div>
 
+  <!-- ==================== 7. 歷年總搜尋 Modal ==================== -->
+  <div id="globalSearchModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeGlobalSearchModal()"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col sheet-enter">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-900 text-white rounded-t-3xl sm:rounded-t-2xl shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="search" class="w-5 h-5 text-amber-400"></i>
+          <div>
+            <h2 class="text-base font-bold leading-tight">歷年總搜尋（跨年度 / 跨月份）</h2>
+            <p class="text-[11px] text-slate-300">搜尋車牌可只輸入數字（如 6362），自動比對歷年所有相同紀錄</p>
+          </div>
+        </div>
+        <button onclick="closeGlobalSearchModal()" class="p-1.5 rounded-full hover:bg-slate-800 text-slate-300">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 border-b border-slate-100 bg-slate-50 space-y-2.5 shrink-0">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="globalSearchInput" type="text" oninput="renderGlobalSearchResults()"
+            placeholder="輸入車牌(可只打數字)、車主、車身、企編、業代、備註..."
+            class="w-full pl-10 pr-9 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-amber-500 outline-none shadow-2xs" />
+          <button id="btnClearGlobalSearch" onclick="clearGlobalSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <button id="gsScopeAll" onclick="setGlobalSearchScope('all')"
+              class="px-2.5 py-1 rounded-lg text-xs font-bold transition">全部欄位</button>
+            <button id="gsScopePlate" onclick="setGlobalSearchScope('plate')"
+              class="px-2.5 py-1 rounded-lg text-xs font-bold transition">僅搜車牌（支援純數字）</button>
+          </div>
+          <span id="globalSearchSummary" class="text-[11px] font-medium text-slate-500"></span>
+        </div>
+      </div>
+
+      <div id="globalSearchResults" class="overflow-y-auto p-4 space-y-2.5 flex-1 bg-slate-100/60 min-h-[240px]"></div>
+    </div>
+  </div>
+
   <!-- Toast 通知 -->
   <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-[70] pointer-events-none flex flex-col gap-2 w-[90%] max-w-sm items-center"></div>
 
@@ -1137,7 +1186,7 @@
     let summarySalesBasis = 'book';  // 'book' | 'actual'
     let pendingConfirmCallback = null;
     let autoSyncTimer = null;
-
+    let globalSearchScope = 'all';   // 'all' | 'plate'
     // ==========================================
     // 3. 初始化與儲存（含本機容錯保護）
     // ==========================================
@@ -3360,6 +3409,221 @@ function doPost(e) {
         renderCurrentView();
         showToast('已重置為鳳山所範例資料', 'success');
       });
+    }
+
+    // ==========================================
+    // 14.5 歷年總搜尋（跨年度/跨月份，支援車牌純數字搜尋）
+    // ==========================================
+    function openGlobalSearchModal() {
+      document.getElementById('globalSearchModal').classList.remove('hidden');
+      updateGlobalSearchScopeUI();
+      renderGlobalSearchResults();
+      refreshIcons();
+      setTimeout(() => {
+        const inp = document.getElementById('globalSearchInput');
+        if (inp) inp.focus();
+      }, 80);
+    }
+
+    function closeGlobalSearchModal() {
+      document.getElementById('globalSearchModal').classList.add('hidden');
+    }
+
+    function setGlobalSearchScope(scope) {
+      globalSearchScope = scope;
+      updateGlobalSearchScopeUI();
+      renderGlobalSearchResults();
+    }
+
+    function updateGlobalSearchScopeUI() {
+      const btnAll = document.getElementById('gsScopeAll');
+      const btnPlate = document.getElementById('gsScopePlate');
+      if (globalSearchScope === 'all') {
+        btnAll.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-2xs transition';
+        btnPlate.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition';
+      } else {
+        btnPlate.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow-2xs transition';
+        btnAll.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition';
+      }
+    }
+
+    function clearGlobalSearch() {
+      document.getElementById('globalSearchInput').value = '';
+      renderGlobalSearchResults();
+      document.getElementById('globalSearchInput').focus();
+    }
+
+    function matchPlateQuery(plateStr, rawQ, normQ, isPureDigits) {
+      if (!plateStr) return false;
+      const plateRaw = String(plateStr).toLowerCase();
+      const plateNorm = plateRaw.replace(/[-\s]/g, '');
+      if (plateRaw.includes(rawQ) || plateNorm.includes(normQ)) return true;
+      if (isPureDigits) {
+        const plateDigits = plateRaw.replace(/\D/g, '');
+        if (plateDigits && plateDigits.includes(normQ)) return true;
+      }
+      return false;
+    }
+
+    function renderGlobalSearchResults() {
+      const rawInput = (document.getElementById('globalSearchInput').value || '').trim();
+      const rawQ = rawInput.toLowerCase();
+      const normQ = rawQ.replace(/[-\s]/g, '');
+      const isPureDigits = /^\d+$/.test(normQ);
+
+      document.getElementById('btnClearGlobalSearch').classList.toggle('hidden', rawInput.length === 0);
+
+      const years = Object.keys(yearlyData).map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a);
+      const summaryEl = document.getElementById('globalSearchSummary');
+      const container = document.getElementById('globalSearchResults');
+
+      if (!rawQ) {
+        summaryEl.textContent = `搜尋範圍：共 ${years.length} 個年度（${years.map(y => y + '年').join('、')}）`;
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 space-y-2">
+            <div class="w-11 h-11 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+              <i data-lucide="search" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-bold text-slate-700">輸入關鍵字即可搜尋歷年所有訂單</p>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              例如搜尋車牌 <span class="font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">6362</span>（免打英文與連字號），或輸入車主姓名、企編、車身號碼、業代姓名。
+            </p>
+          </div>
+        `;
+        refreshIcons();
+        return;
+      }
+
+      const matches = [];
+      years.forEach(y => {
+        const yearObj = yearlyData[y] || {};
+        for (let mIdx = 11; mIdx >= 0; mIdx--) {
+          const list = Array.isArray(yearObj[mIdx]) ? yearObj[mIdx] : [];
+          list.forEach(o => {
+            const plateMatched = matchPlateQuery(o.plate, rawQ, normQ, isPureDigits);
+            let matched = plateMatched;
+
+            if (!matched && globalSearchScope === 'all') {
+              const hay = [
+                o.owner, o.salesRep, o.actualSalesRep, isCrossListed(o) ? '互掛' : '',
+                o.model, o.color, o.corpCode, o.orderNo, o.vin,
+                o.insurance, o.loanComp, o.notes, o.status, o.noteFlag
+              ].join(' ').toLowerCase();
+              const hayNorm = hay.replace(/[-\s]/g, '');
+              if (hay.includes(rawQ) || (normQ && hayNorm.includes(normQ))) matched = true;
+            }
+
+            if (matched) {
+              matches.push({ year: y, mIdx, mName: MONTHS[mIdx], order: o, plateMatched });
+            }
+          });
+        }
+      });
+
+      summaryEl.textContent = `在 ${years.length} 個年度中找到 ${matches.length} 筆符合資料`;
+
+      if (matches.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200">
+            <p class="text-sm font-bold text-slate-700 mb-1">歷年資料中找不到「${escapeHtml(rawInput)}」</p>
+            <p class="text-xs text-slate-400">請確認輸入字元，或切換為「全部欄位」再試一次</p>
+          </div>
+        `;
+        refreshIcons();
+        return;
+      }
+
+      container.innerHTML = matches.map(item => {
+        const o = item.order;
+        const crossBadge = isCrossListed(o)
+          ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">互掛·實:${escapeHtml(o.actualSalesRep)}</span>`
+          : '';
+        const plateBadge = o.plate
+          ? `<span class="px-2 py-0.5 rounded-md font-mono text-xs font-extrabold ${item.plateMatched ? 'bg-amber-200 text-slate-950 ring-1 ring-amber-400' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}">${escapeHtml(o.plate)}</span>`
+          : '<span class="text-[11px] text-slate-400">未領牌</span>';
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 shadow-2xs border border-slate-200 hover:border-amber-400 transition space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-900 text-amber-300 text-[11px] font-bold font-mono">${item.year}年 ${item.mName}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs font-bold">${escapeHtml(o.model || '-')}</span>
+                  <span class="text-sm font-extrabold text-slate-900">${escapeHtml(o.owner || '(未填車主)')}</span>
+                  ${o.color ? `<span class="text-xs text-slate-500">${escapeHtml(o.color)}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-2 mt-1.5 flex-wrap text-xs">
+                  ${plateBadge}
+                  <span class="text-slate-500 text-[11px]">業代：<strong class="text-slate-800">${escapeHtml(o.salesRep || '-')}</strong></span>
+                  ${crossBadge}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${o.noteFlag ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${getNoteFlagClass(o.noteFlag)}">${escapeHtml(o.noteFlag)}</span>` : ''}
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status || '訂單')}</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-50 rounded-xl px-2.5 py-1.5 text-[11px] text-slate-600">
+              <div>企編：<span class="font-mono font-medium text-slate-800">${escapeHtml(o.corpCode || '-')}</span></div>
+              <div>車身：<span class="font-mono font-medium text-blue-700">${escapeHtml(o.vin || '-')}</span></div>
+              <div>收單：<span class="font-mono">${escapeHtml(o.orderDate || '-')}</span></div>
+              <div>交期：<span class="font-mono">${escapeHtml(o.deliveryDate || '-')}</span></div>
+            </div>
+
+            ${o.notes ? `<div class="text-[11px] text-amber-800 bg-amber-50/80 border border-amber-200/60 rounded-lg px-2.5 py-1">📝 ${escapeHtml(o.notes)}</div>` : ''}
+
+            <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+              <button onclick="jumpToGlobalSearchResult(${item.year}, ${item.mIdx}, '${o.uid}', false)"
+                class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold flex items-center gap-1 transition">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 前往該月檢視
+              </button>
+              <button onclick="jumpToGlobalSearchResult(${item.year}, ${item.mIdx}, '${o.uid}', true)"
+                class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1 transition">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> 編輯此筆
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    function jumpToGlobalSearchResult(rocYear, mIdx, uid, openEdit) {
+      const targetYear = Number(rocYear);
+      if (targetYear !== Number(currentRocYear) && yearlyData[targetYear]) {
+        currentRocYear = targetYear;
+        monthlyData = yearlyData[currentRocYear];
+        MONTHS.forEach((_, i) => {
+          if (!Array.isArray(monthlyData[i])) monthlyData[i] = [];
+        });
+        saveData(true);
+        renderYearSelector();
+        populateOrderFilters();
+      }
+
+      currentMonthIdx = mIdx;
+      activeStatFilter = null;
+      activeCategoryFilter = null;
+      document.getElementById('filterSales').value = 'ALL';
+      document.getElementById('filterModel').value = 'ALL';
+      document.getElementById('filterStatus').value = 'ALL';
+      document.getElementById('filterNoteFlag').value = 'ALL';
+
+      const targetOrder = (monthlyData[mIdx] || []).find(o => o.uid === uid);
+      document.getElementById('searchInput').value = (!openEdit && targetOrder)
+        ? (targetOrder.plate || targetOrder.owner || '')
+        : '';
+
+      closeGlobalSearchModal();
+      renderMonthBar();
+      switchMainTab('orders');
+
+      if (openEdit && targetOrder) {
+        openOrderModal(uid, mIdx);
+      } else {
+        showToast(`已定位至 ${targetYear}年${MONTHS[mIdx]}`, 'info');
+      }
     }
 
     // ==========================================
