@@ -1504,11 +1504,12 @@
     function isAllocated(o) {
       return !isCancelled(o) && !isPlated(o) && (Boolean((o.vin || '').trim()) || o.noteFlag === '已配車');
     }
-    function isWaitAlloc(o) {
-      return !isCancelled(o) && !isPlated(o) && !isAllocated(o) && (o.noteFlag === '待配車' || !(o.vin || '').trim());
-    }
     function isIssue(o) {
-      return !isCancelled(o) && (o.noteFlag === '問題' || o.noteFlag === '不可');
+      return !isCancelled(o) && (o.noteFlag === '問題' || o.noteFlag === '不可' || o.status === '問題');
+    }
+    // 待配車：排除退訂、已領牌、已配車及有問題／不可之案件
+    function isWaitAlloc(o) {
+      return !isCancelled(o) && !isPlated(o) && !isAllocated(o) && !isIssue(o) && (o.noteFlag === '待配車' || !(o.vin || '').trim());
     }
 
     // 互掛業績判斷（實際簽訂業務）
