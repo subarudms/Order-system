@@ -465,26 +465,11 @@
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">註 (B)</label>
-              <select id="fNoteFlag" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                <option value="可">可</option>
-                <option value="待配車">待配車</option>
-                <option value="已配車">已配車</option>
-                <option value="問題">問題</option>
-                <option value="不可">不可</option>
-                <option value="領牌車">領牌車</option>
-                <option value="退">退</option>
-                <option value="">(空白)</option>
-              </select>
+              <select id="fNoteFlag" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">狀態 (C)</label>
-              <select id="fStatus" class="w-full px-2.5 py-2 bg-blue-50/70 border border-blue-200 text-blue-900 font-bold rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                <option value="訂單">訂單</option>
-                <option value="新車殘單">新車殘單</option>
-                <option value="已領牌">已領牌</option>
-                <option value="領牌車">領牌車</option>
-                <option value="退購">退購</option>
-              </select>
+              <select id="fStatus" class="w-full px-2.5 py-2 bg-blue-50/70 border border-blue-200 text-blue-900 font-bold rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
             </div>
           </div>
 
@@ -820,6 +805,24 @@
         </div>
         <hr class="border-slate-100" />
         <div class="space-y-2">
+          <h3 class="text-xs font-bold text-slate-500 uppercase">訂單狀態選項 (C 欄)</h3>
+          <div class="flex gap-2">
+            <input id="newStatusInput" type="text" placeholder="輸入新狀態 (例如 送領牌、已交車)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+            <button onclick="addStatusOption()" class="px-4 py-2 bg-violet-600 text-white rounded-xl text-xs font-bold">新增</button>
+          </div>
+          <div id="adminStatusList" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+        <hr class="border-slate-100" />
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold text-slate-500 uppercase">註記選項 (B 欄)</h3>
+          <div class="flex gap-2">
+            <input id="newNoteFlagInput" type="text" placeholder="輸入新註記 (例如 急件、待對保)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+            <button onclick="addNoteFlagOption()" class="px-4 py-2 bg-cyan-600 text-white rounded-xl text-xs font-bold">新增</button>
+          </div>
+          <div id="adminNoteFlagList" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+        <hr class="border-slate-100" />
+        <div class="space-y-2">
           <h3 class="text-xs font-bold text-slate-500 uppercase">修改管理密碼</h3>
           <div class="flex gap-2">
             <input id="newPasswordInput" type="password" placeholder="輸入新密碼 (至少4碼)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
@@ -1007,7 +1010,9 @@
       salesReps: ['陳媺媐', '蔡威德', '黃振瑞', '陳冠伶', '黃煒森'],
       carModels: ['Jimny', 'Swift', 'Carry', 'SC2', 'SC4', '4WD', '2WD', 'SC4nobsm', 'SC2nobsm', 'Ignis', 'Vitara'],
       insuranceCompanies: ['富邦產險', '國泰產險', '新安東京', '明台產險', '和泰產險', '乙式', '丙式', '第三人', '強制', '自理'],
-      loanBanks: ['台新', '中租', '和潤', '裕融', '匯豐', '聯邦', '遠東']
+      loanBanks: ['台新', '中租', '和潤', '裕融', '匯豐', '聯邦', '遠東'],
+      statusOptions: ['訂單', '新車殘單', '送領牌', '已領牌', '領牌車', '退購'],
+      noteFlagOptions: ['可', '待配車', '已配車', '問題', '不可', '領牌車', '退']
     };
 
     function createEmptyYearData() {
@@ -1207,6 +1212,7 @@
       switch (status) {
         case '已領牌': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
         case '領牌車': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        case '送領牌': return 'bg-violet-50 text-violet-700 border-violet-200';
         case '訂單': return 'bg-blue-50 text-blue-700 border-blue-200';
         case '新車殘單': return 'bg-amber-50 text-amber-800 border-amber-200';
         case '退購': return 'bg-slate-100 text-slate-500 border-slate-200 line-through';
@@ -1241,6 +1247,8 @@
       if (!Array.isArray(settings.carModels) || !settings.carModels.length) settings.carModels = [...DEFAULT_SETTINGS.carModels];
       if (!Array.isArray(settings.insuranceCompanies)) settings.insuranceCompanies = [...DEFAULT_SETTINGS.insuranceCompanies];
       if (!Array.isArray(settings.loanBanks)) settings.loanBanks = [...DEFAULT_SETTINGS.loanBanks];
+      if (!Array.isArray(settings.statusOptions) || !settings.statusOptions.length) settings.statusOptions = [...DEFAULT_SETTINGS.statusOptions];
+      if (!Array.isArray(settings.noteFlagOptions) || !settings.noteFlagOptions.length) settings.noteFlagOptions = [...DEFAULT_SETTINGS.noteFlagOptions];
       if (!settings.adminPassword) settings.adminPassword = '8888';
 
       try {
@@ -1477,10 +1485,14 @@
 
       const salesSet = new Set(settings.salesReps);
       const modelSet = new Set(settings.carModels);
+      const statusSet = new Set(settings.statusOptions || DEFAULT_SETTINGS.statusOptions);
+      const noteSet = new Set(settings.noteFlagOptions || DEFAULT_SETTINGS.noteFlagOptions);
       list.forEach(o => {
         if (o.salesRep) salesSet.add(o.salesRep);
         if (o.actualSalesRep) salesSet.add(o.actualSalesRep);
         if (o.model) modelSet.add(o.model);
+        if (o.status) statusSet.add(o.status);
+        if (o.noteFlag) noteSet.add(o.noteFlag);
       });
 
       document.getElementById('filterSales').innerHTML =
@@ -1492,25 +1504,13 @@
         `<option value="">全部車型</option>` +
         Array.from(modelSet).map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
 
-      document.getElementById('filterStatus').innerHTML = `
-        <option value="">全部狀態</option>
-        <option value="訂單">訂單</option>
-        <option value="新車殘單">新車殘單</option>
-        <option value="已領牌">已領牌</option>
-        <option value="領牌車">領牌車</option>
-        <option value="退購">退購</option>
-      `;
+      document.getElementById('filterStatus').innerHTML =
+        `<option value="">全部狀態</option>` +
+        Array.from(statusSet).map(st => `<option value="${escapeHtml(st)}">${escapeHtml(st)}</option>`).join('');
 
-      document.getElementById('filterNoteFlag').innerHTML = `
-        <option value="">全部註記</option>
-        <option value="可">可</option>
-        <option value="待配車">待配車</option>
-        <option value="已配車">已配車</option>
-        <option value="問題">問題</option>
-        <option value="不可">不可</option>
-        <option value="領牌車">領牌車</option>
-        <option value="退">退</option>
-      `;
+      document.getElementById('filterNoteFlag').innerHTML =
+        `<option value="">全部註記</option>` +
+        Array.from(noteSet).map(nf => `<option value="${escapeHtml(nf)}">${escapeHtml(nf)}</option>`).join('');
 
       if (curSales) document.getElementById('filterSales').value = curSales;
       if (curModel) document.getElementById('filterModel').value = curModel;
@@ -2158,12 +2158,19 @@
     function openOrderModal(uid = null) {
       const fSales = document.getElementById('fSalesRep');
       const fActualSales = document.getElementById('fActualSalesRep');
+      const fNoteFlag = document.getElementById('fNoteFlag');
+      const fStatus = document.getElementById('fStatus');
       const fModel = document.getElementById('fModel');
       const fInsurance = document.getElementById('fInsurance');
       const fLoanComp = document.getElementById('fLoanComp');
 
+      const statusList = settings.statusOptions || DEFAULT_SETTINGS.statusOptions;
+      const noteFlagList = settings.noteFlagOptions || DEFAULT_SETTINGS.noteFlagOptions;
+
       fSales.innerHTML = settings.salesReps.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
       fActualSales.innerHTML = `<option value="">(同上 / 無互掛)</option>` + settings.salesReps.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      fNoteFlag.innerHTML = noteFlagList.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('') + `<option value="">(空白)</option>`;
+      fStatus.innerHTML = statusList.map(st => `<option value="${escapeHtml(st)}">${escapeHtml(st)}</option>`).join('');
       fModel.innerHTML = settings.carModels.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
       fInsurance.innerHTML = `<option value="">(未填)</option>` + (settings.insuranceCompanies || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       fLoanComp.innerHTML = `<option value="">(未填)</option>` + (settings.loanBanks || []).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
@@ -2184,6 +2191,12 @@
         if (item.actualSalesRep && !settings.salesReps.includes(item.actualSalesRep)) {
           fActualSales.innerHTML += `<option value="${escapeHtml(item.actualSalesRep)}">${escapeHtml(item.actualSalesRep)}</option>`;
         }
+        if (item.noteFlag && !noteFlagList.includes(item.noteFlag)) {
+          fNoteFlag.innerHTML += `<option value="${escapeHtml(item.noteFlag)}">${escapeHtml(item.noteFlag)}</option>`;
+        }
+        if (item.status && !statusList.includes(item.status)) {
+          fStatus.innerHTML += `<option value="${escapeHtml(item.status)}">${escapeHtml(item.status)}</option>`;
+        }
         if (item.model && !settings.carModels.includes(item.model)) {
           fModel.innerHTML += `<option value="${escapeHtml(item.model)}">${escapeHtml(item.model)}</option>`;
         }
@@ -2196,8 +2209,8 @@
 
         fSales.value = item.salesRep || '';
         fActualSales.value = item.actualSalesRep || '';
-        document.getElementById('fNoteFlag').value = item.noteFlag || '';
-        document.getElementById('fStatus').value = item.status || '訂單';
+        fNoteFlag.value = item.noteFlag || '';
+        fStatus.value = item.status || statusList[0] || '訂單';
         fModel.value = item.model || '';
         document.getElementById('fColor').value = item.color || '';
         document.getElementById('fOwner').value = item.owner || '';
@@ -2225,8 +2238,8 @@
         document.getElementById('btnDeleteOrder').classList.add('hidden');
         document.getElementById('editUid').value = '';
         document.getElementById('editMonthIdx').value = String(currentMonthIdx);
-        document.getElementById('fNoteFlag').value = '可';
-        document.getElementById('fStatus').value = '訂單';
+        fNoteFlag.value = noteFlagList.includes('可') ? '可' : (noteFlagList[0] || '');
+        fStatus.value = statusList.includes('訂單') ? '訂單' : (statusList[0] || '');
         fActualSales.value = '';
         const today = new Date();
         document.getElementById('fOrderDate').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -2402,6 +2415,8 @@
           const foundModels = new Set(settings.carModels);
           const foundIns = new Set(settings.insuranceCompanies || []);
           const foundLoans = new Set(settings.loanBanks || []);
+          const foundStatuses = new Set(settings.statusOptions || DEFAULT_SETTINGS.statusOptions);
+          const foundNotes = new Set(settings.noteFlagOptions || DEFAULT_SETTINGS.noteFlagOptions);
           const wYear = getWesternYear();
 
           MONTHS.forEach((mName, mIdx) => {
@@ -2422,6 +2437,8 @@
               const owner = String(row[5] || '').trim();
               const insurance = String(row[10] || '').trim();
               const loanComp = String(row[13] || '').trim();
+              const noteFlag = String(row[1] || '').trim();
+              const status = String(row[2] || '').trim() || '訂單';
               const actualSalesRep = hasActualSalesCol ? String(row[24] || '').trim() : '';
 
               if (!salesRep && !owner && !model) continue;
@@ -2432,13 +2449,15 @@
               if (model) foundModels.add(model);
               if (insurance) foundIns.add(insurance);
               if (loanComp) foundLoans.add(loanComp);
+              if (status) foundStatuses.add(status);
+              if (noteFlag) foundNotes.add(noteFlag);
 
               monthRecords.push({
                 uid: generateUid(),
                 salesRep,
                 actualSalesRep: (actualSalesRep && actualSalesRep !== salesRep) ? actualSalesRep : '',
-                noteFlag: String(row[1] || '').trim(),
-                status: String(row[2] || '').trim() || '訂單',
+                noteFlag,
+                status,
                 model,
                 color: String(row[4] || '').trim(),
                 owner,
@@ -2477,6 +2496,8 @@
           settings.carModels = Array.from(foundModels);
           settings.insuranceCompanies = Array.from(foundIns);
           settings.loanBanks = Array.from(foundLoans);
+          settings.statusOptions = Array.from(foundStatuses);
+          settings.noteFlagOptions = Array.from(foundNotes);
 
           saveData();
           closeExcelModal();
@@ -2777,6 +2798,8 @@ function doPost(e) {
       document.getElementById('adminModelList').innerHTML = renderChips(settings.carModels, 'removeCarModel', 'bg-slate-100 text-slate-800 border border-slate-200');
       document.getElementById('adminInsuranceList').innerHTML = renderChips(settings.insuranceCompanies || [], 'removeInsuranceOption', 'bg-purple-50 text-purple-800 border border-purple-200');
       document.getElementById('adminLoanList').innerHTML = renderChips(settings.loanBanks || [], 'removeLoanBank', 'bg-emerald-50 text-emerald-800 border border-emerald-200');
+      document.getElementById('adminStatusList').innerHTML = renderChips(settings.statusOptions || DEFAULT_SETTINGS.statusOptions, 'removeStatusOption', 'bg-violet-50 text-violet-800 border border-violet-200');
+      document.getElementById('adminNoteFlagList').innerHTML = renderChips(settings.noteFlagOptions || DEFAULT_SETTINGS.noteFlagOptions, 'removeNoteFlagOption', 'bg-cyan-50 text-cyan-800 border border-cyan-200');
     }
 
     function addSalesRep() {
@@ -2857,6 +2880,50 @@ function doPost(e) {
       settings.loanBanks.splice(idx, 1);
       saveData();
       renderAdminLists();
+    }
+
+    function addStatusOption() {
+      const el = document.getElementById('newStatusInput');
+      const v = el.value.trim();
+      if (!v) return;
+      if (!Array.isArray(settings.statusOptions)) settings.statusOptions = [...DEFAULT_SETTINGS.statusOptions];
+      if (!settings.statusOptions.includes(v)) {
+        settings.statusOptions.push(v);
+        saveData();
+        renderAdminLists();
+        populateOrderFilters();
+        showToast(`已新增訂單狀態「${v}」`, 'success');
+      }
+      el.value = '';
+    }
+    function removeStatusOption(idx) {
+      if ((settings.statusOptions || []).length <= 1) { showToast('至少須保留一個狀態選項', 'error'); return; }
+      settings.statusOptions.splice(idx, 1);
+      saveData();
+      renderAdminLists();
+      populateOrderFilters();
+    }
+
+    function addNoteFlagOption() {
+      const el = document.getElementById('newNoteFlagInput');
+      const v = el.value.trim();
+      if (!v) return;
+      if (!Array.isArray(settings.noteFlagOptions)) settings.noteFlagOptions = [...DEFAULT_SETTINGS.noteFlagOptions];
+      if (!settings.noteFlagOptions.includes(v)) {
+        settings.noteFlagOptions.push(v);
+        saveData();
+        renderAdminLists();
+        populateOrderFilters();
+        showToast(`已新增註記選項「${v}」`, 'success');
+      }
+      el.value = '';
+    }
+    function removeNoteFlagOption(idx) {
+      if ((settings.noteFlagOptions || []).length <= 1) { showToast('至少須保留一個註記選項', 'error'); return; }
+      settings.noteFlagOptions.splice(idx, 1);
+      saveData();
+      renderAdminLists();
+      populateOrderFilters();
     }
 
     function updateAdminPassword() {
