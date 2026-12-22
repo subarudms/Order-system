@@ -929,6 +929,161 @@ function doPost(e) {
 }`;
 
     // ==========================================
+    // 2. 全域狀態變數
+    // ==========================================
+    let yearlyData = {};
+    let monthlyData = {};
+    let currentRocYear = DEFAULT_ROC_YEAR;
+    let currentMonthIdx = 3; // 預設四月（搭配範例資料）
+    let currentMainTab = 'orders';
+    let settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+    let cloudConfig = { url: '', autoSync: true, autoPull: true, lastSync: '', lastUpdatedAt: 0 };
+
+    let activeStatFilter = null;
+    let drilldownModelFilter = null;
+    let showModelBreakdown = true;
+    let viewMode = 'card';
+    let warrantyFilterMode = 'pending';
+    let summarySelectedSales = '';
+    let summarySalesBasis = 'book';
+    let globalSearchScope = 'all';
+
+    let confirmCallback = null;
+    let autoSyncTimer = null;
+    let isSyncingCloud = false;
+    let lastAutoPullTime = 0;
+
+    // ==========================================
+    // 3. 共用工具函式、Toast、確認對話框與範例資料
+    // ==========================================
+    function uid() {
+      return 'ord_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const div = document.createElement('div');
+      div.className = `pointer-events-auto px-4 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm font-bold text-center animate-fade ${styles[type] || styles.info}`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => div.remove(), 260);
+      }, 2600);
+    }
+
+    function openConfirmModal(title, msg, onOk) {
+      document.getElementById('confirmTitle').textContent = title || '確認操作';
+      document.getElementById('confirmMsg').textContent = msg || '';
+      confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    function executeConfirmCallback() {
+      const cb = confirmCallback;
+      closeConfirmModal();
+      if (typeof cb === 'function') cb();
+    }
+
+    function createEmptyYear() {
+      const obj = {};
+      for (let i = 0; i < 12; i++) obj[i] = [];
+      return obj;
+    }
+
+    function createDemoYearData() {
+      const y = createEmptyYear();
+      // 四月範例資料（涵蓋 7 大獨立狀態與互掛、領牌車示範）
+      y[3] = [
+        {
+          id: uid(), sales: '陳志豪', actualSales: '', note: '', status: '已領牌',
+          model: 'Swift', color: '雙色白黑頂', customer: '林建宏', vin: 'JSAAZC83S00123456',
+          plate: 'CAU-6362', orderDate: '2026-04-02', deliveryDate: '2026-04-15', plateDate: '2026-04-12',
+          price: '73萬', deposit: '20000', loan: '台新銀行', insurance: '富邦產險',
+          accessories: 'FSK冰鑽、前後行車記錄器', source: '展間', phone: '0912-345-678',
+          warranty: '已申請', tradeIn: '', adminNote: '已完成對保與領牌'
+        },
+        {
+          id: uid(), sales: '林佳穎', actualSales: '黃振瑞', note: '已配車', status: '已配車',
+          model: 'Jimny', color: '森林綠', customer: '王明德', vin: 'JSAAJB74V00987654',
+          plate: '', orderDate: '2026-04-05', deliveryDate: '2026-04-26', plateDate: '',
+          price: '84.9萬', deposit: '30000', loan: '現金', insurance: '國泰產險',
+          accessories: '全車防水腳踏墊', source: '舊客介紹', phone: '0928-111-222',
+          warranty: '', tradeIn: '', adminNote: '互掛案件示範，待選號'
+        },
+        {
+          id: uid(), sales: '張哲維', actualSales: '', note: '', status: '送領牌',
+          model: 'Carry', color: '白', customer: '大發五金行', vin: 'MHYHDC61T00556677',
+          plate: '', orderDate: '2026-04-06', deliveryDate: '2026-04-22', plateDate: '',
+          price: '53.8萬', deposit: '20000', loan: '和潤企業', insurance: '新安東京',
+          accessories: '貨斗防刮墊、倒車顯影', source: '網路', phone: '0933-888-999',
+          warranty: '', tradeIn: '', adminNote: '文件已送監理站'
+        },
+        {
+          id: uid(), sales: '吳佩珊', actualSales: '', note: '', status: '待配車',
+          model: 'Vitara', color: '鐵灰', customer: '陳淑芬', vin: '',
+          plate: '', orderDate: '2026-04-10', deliveryDate: '5月中旬', plateDate: '',
+          price: '94萬', deposit: '30000', loan: '台新銀行', insurance: '明台產險',
+          accessories: '隔熱紙、抬頭顯示器', source: '展間', phone: '0955-222-333',
+          warranty: '', tradeIn: '', adminNote: '等下批船期配車'
+        },
+        {
+          id: uid(), sales: '李冠宇', actualSales: '', note: '領牌車', status: '已領牌',
+          model: 'Ignis', color: '亮橘白頂', customer: '蔡宗翰', vin: 'JSAAFF21S00443322',
+          plate: 'CAW-8812', orderDate: '2026-04-08', deliveryDate: '2026-04-18', plateDate: '2026-04-14',
+          price: '69.5萬', deposit: '20000', loan: '裕融企業', insurance: '和泰產險',
+          accessories: '基本三寶', source: '展間', phone: '0966-444-555',
+          warranty: '已交付', tradeIn: '', adminNote: '領牌車專案'
+        },
+        {
+          id: uid(), sales: '王俊凱', actualSales: '', note: '問題', status: '問題',
+          model: 'S-Cross', color: '深藍', customer: '黃志明', vin: '',
+          plate: '', orderDate: '2026-04-11', deliveryDate: '', plateDate: '',
+          price: '98萬', deposit: '20000', loan: '中租迪和', insurance: '自理',
+          accessories: '', source: '網路', phone: '0977-666-777',
+          warranty: '', tradeIn: '', adminNote: '貸款補件中'
+        },
+        {
+          id: uid(), sales: '許雅婷', actualSales: '', note: '不可', status: '不可',
+          model: 'Swift', color: '紅', customer: '張嘉豪', vin: '',
+          plate: '', orderDate: '2026-04-12', deliveryDate: '', plateDate: '',
+          price: '73萬', deposit: '10000', loan: '聯邦銀行', insurance: '自理',
+          accessories: '', source: '展間', phone: '0988-123-456',
+          warranty: '', tradeIn: '', adminNote: '條件不符待重新確認'
+        }
+      ];
+      return y;
+    }
+
+    // ==========================================
     // 4. 狀態分類判定核心（7 大狀態嚴格獨立、絕不混在一起）
     // ==========================================
     function isPlateCar(o) {
@@ -975,6 +1130,30 @@ function doPost(e) {
     function getEffectiveSales(o, basis = 'actual') {
       if (basis === 'actual' && (o.actualSales || '').trim()) {
         return o.actualSales.trim();
+      }
+      return (o.sales || '').trim() || '未指定';
+    }
+
+    // ==========================================
+    // 5. 資料載入、儲存與初始化
+    // ==========================================
+    function loadData() {
+      let rawMulti = null, rawYear = null, rawSettings = null, rawCloud = null;
+      try {
+        rawMulti = localStorage.getItem(STORAGE_KEYS.MULTI_DATA);
+        rawYear = localStorage.getItem(STORAGE_KEYS.ACTIVE_YEAR);
+        rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        rawCloud = localStorage.getItem(STORAGE_KEYS.CLOUD);
+      } catch (e) {
+        console.warn('localStorage 讀取受限，將使用記憶體模式', e);
+      }
+
+      try {
+        settings = rawSettings ? Object.assign({}, DEFAULT_SETTINGS, JSON.parse(rawSettings)) : JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      } catch (e) {
+        settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      }
+
       // 確保所有陣列完整，並自動補齊新版分開列出的全部核心狀態選項
       ['salesList','modelList','insuranceList','loanList','statusList','noteList'].forEach(k => {
         if (!Array.isArray(settings[k]) || settings[k].length === 0) {
@@ -992,18 +1171,6 @@ function doPost(e) {
         });
         settings.statusVersion = 2;
       }
-
-      try {
-        settings = rawSettings ? Object.assign({}, DEFAULT_SETTINGS, JSON.parse(rawSettings)) : JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-      } catch (e) {
-        settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-      }
-      // 確保所有陣列完整
-      ['salesList','modelList','insuranceList','loanList','statusList','noteList'].forEach(k => {
-        if (!Array.isArray(settings[k]) || settings[k].length === 0) {
-          settings[k] = JSON.parse(JSON.stringify(DEFAULT_SETTINGS[k]));
-        }
-      });
 
       try {
         if (rawCloud) {
