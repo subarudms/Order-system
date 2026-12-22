@@ -132,8 +132,8 @@
     <!-- ==================== 分頁 1：月份訂單管理 ==================== -->
     <section id="view-orders" class="space-y-3.5">
 
-      <!-- 頂部 6 大狀態統計卡（點擊即時展開車種與車輛明細） -->
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2" id="statCardsGrid">
+      <!-- 頂部 7 大狀態統計卡（嚴格獨立分類，點擊即時展開車種與車輛明細） -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2" id="statCardsGrid">
         <!-- 由 JS 動態渲染 -->
       </div>
 
@@ -181,11 +181,12 @@
                 <th class="px-3 py-2">車型 / 類別</th>
                 <th class="px-2.5 py-2 text-center">收訂</th>
                 <th class="px-2.5 py-2 text-center text-emerald-700">已領牌</th>
-                <th class="px-2.5 py-2 text-center text-sky-700">已配車(未領)</th>
+                <th class="px-2.5 py-2 text-center text-sky-700">已配車</th>
                 <th class="px-2.5 py-2 text-center text-amber-700">待配車</th>
-                <th class="px-2.5 py-2 text-center text-indigo-700">可領牌</th>
-                <th class="px-2.5 py-2 text-center text-rose-600">問題</th>
+                <th class="px-2.5 py-2 text-center text-indigo-700">可/送領牌</th>
+                <th class="px-2.5 py-2 text-center text-rose-600">問題/作廢</th>
                 <th class="px-2.5 py-2 text-center text-slate-500">退訂</th>
+                <th class="px-2.5 py-2 text-center text-orange-700">不可</th>
               </tr>
             </thead>
             <tbody id="modelBreakdownTbody" class="divide-y divide-slate-100"></tbody>
@@ -867,12 +868,13 @@
 
     const DEFAULT_SETTINGS = {
       adminPassword: '8888',
+      statusVersion: 2,
       salesList: ['陳志豪','林佳穎','黃振瑞','張哲維','吳佩珊','李冠宇','王俊凱','許雅婷'],
       modelList: ['Swift','Ignis','Jimny','Vitara','S-Cross','Carry'],
       insuranceList: ['富邦產險','國泰產險','新安東京','明台產險','和泰產險','乙式全險','丙式車體','自理'],
       loanList: ['現金','台新銀行','中租迪和','和潤企業','裕融企業','匯豐銀行','聯邦銀行','遠東商銀'],
-      statusList: ['待配車','可領牌','送領牌','已領牌','已交車','問題','退訂'],
-      noteList: ['','已配車','領牌車','問題','不可','急件','待對保']
+      statusList: ['已領牌','已配車','待配車','可領牌','送領牌','問題','作廢','退訂','不可','已交車'],
+      noteList: ['','已配車','領牌車','問題','作廢','不可','急件','待對保']
     };
 
     // Google Apps Script 雲端同步腳本範本
@@ -927,257 +929,68 @@ function doPost(e) {
 }`;
 
     // ==========================================
-    // 2. 全域狀態變數
-    // ==========================================
-    let yearlyData = {};
-    let currentRocYear = DEFAULT_ROC_YEAR;
-    let monthlyData = {};
-    let settings = {};
-    let cloudConfig = { url: '', autoSync: true, autoPull: true, lastSync: '', lastUpdatedAt: 0 };
-
-    let currentMainTab = 'orders';
-    let currentMonthIdx = 3; // 預設四月
-    let viewMode = 'card';   // 'card' | 'table'
-    let activeStatFilter = null;     // null | 'canPlate' | 'plated' | 'waitAlloc' | 'allocated' | 'cancelled' | 'issue'
-    let drilldownModelFilter = null; // 狀態展開面板內點擊車種篩選
-    let showModelBreakdown = true;
-    let warrantyFilterMode = 'pending';
-    let summarySelectedSales = '';   // '' = 全營業所合計
-    let summarySalesBasis = 'book';  // 'book' | 'actual'
-    let pendingConfirmCallback = null;
-    let autoSyncTimer = null;
-    let isSyncingCloud = false;
-    let lastAutoPullTime = 0;
-    let globalSearchScope = 'all';   // 'all' | 'plate'
-
-    // ==========================================
-    // 3. 工具函式與範例資料
-    // ==========================================
-    function refreshIcons() {
-      try {
-        if (window.lucide && typeof window.lucide.createIcons === 'function') {
-          window.lucide.createIcons();
-        }
-      } catch (e) {}
-    }
-
-    function uid() {
-      return 'ord_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
-    }
-
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function showToast(msg, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      if (!container) return;
-      const colors = {
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-rose-600 text-white',
-        info: 'bg-slate-900 text-white'
-      };
-      const el = document.createElement('div');
-      el.className = `px-4 py-2.5 rounded-2xl shadow-xl text-xs font-bold text-center animate-fade ${colors[type] || colors.info}`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.25s';
-        setTimeout(() => el.remove(), 260);
-      }, 2400);
-    }
-
-    function openConfirmModal(title, msg, onConfirm) {
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmMsg').textContent = msg;
-      pendingConfirmCallback = onConfirm;
-      document.getElementById('confirmModal').classList.remove('hidden');
-      refreshIcons();
-    }
-
-    function closeConfirmModal() {
-      document.getElementById('confirmModal').classList.add('hidden');
-      pendingConfirmCallback = null;
-    }
-
-    function executeConfirmCallback() {
-      const cb = pendingConfirmCallback;
-      closeConfirmModal();
-      if (typeof cb === 'function') cb();
-    }
-
-    function createEmptyYear() {
-      const y = {};
-      for (let i = 0; i < 12; i++) y[i] = [];
-      return y;
-    }
-
-    function createDemoYearData() {
-      const y = createEmptyYear();
-      // 三月範例
-      y[2] = [
-        {
-          id: uid(), sales: '陳志豪', actualSales: '', note: '', status: '已領牌',
-          model: 'Swift', color: '白', customer: '林建國', vin: 'JSAAZC83S00123456',
-          plate: 'BQP-3388', orderDate: '2026-03-05', deliveryDate: '2026-03-22', plateDate: '2026-03-19',
-          price: '73萬', deposit: '20000', loan: '台新銀行', insurance: '富邦產險',
-          accessories: 'FSK隔熱紙、前後行車記錄器', source: '展間', phone: '0912-345-678',
-          warranty: '已交付', tradeIn: '', adminNote: ''
-        },
-        {
-          id: uid(), sales: '林佳穎', actualSales: '', note: '領牌車', status: '已領牌',
-          model: 'Ignis', color: '藍白雙色', customer: '周美玲', vin: 'JSAMFH11S00987654',
-          plate: 'BQP-7721', orderDate: '2026-03-11', deliveryDate: '2026-03-25', plateDate: '2026-03-21',
-          price: '69.5萬', deposit: '30000', loan: '現金', insurance: '國泰產險',
-          accessories: '原廠晴雨窗、腳踏墊', source: '舊客介紹', phone: '0922-118-990',
-          warranty: '已交付', tradeIn: '舊車換購', adminNote: ''
-        }
-      ];
-      // 四月範例（涵蓋各種狀態與互掛示範）
-      y[3] = [
-        {
-          id: uid(), sales: '陳志豪', actualSales: '黃振瑞', note: '已配車', status: '送領牌',
-          model: 'Swift', color: '灰', customer: '王明德', vin: 'JSAAZC83S00556677',
-          plate: '', orderDate: '2026-04-02', deliveryDate: '2026-04-26', plateDate: '',
-          price: '73萬', deposit: '20000', loan: '和潤企業', insurance: '富邦產險',
-          accessories: '全車隔熱紙、倒車顯影', source: '展間', phone: '0933-882-112',
-          warranty: '', tradeIn: '', adminNote: '互掛案件示範：帳面陳志豪、實際黃振瑞'
-        },
-        {
-          id: uid(), sales: '黃振瑞', actualSales: '', note: '', status: '已領牌',
-          model: 'Carry', color: '白', customer: '大發五金行', vin: 'MHYESL41500112233',
-          plate: 'CAU-6362', orderDate: '2026-04-04', deliveryDate: '2026-04-18', plateDate: '2026-04-15',
-          price: '53.8萬', deposit: '30000', loan: '中租迪和', insurance: '新安東京',
-          accessories: '木床防鏽、行車記錄器', source: '外拓', phone: '0918-776-543',
-          warranty: '已申請', tradeIn: '', adminNote: ''
-        },
-        {
-          id: uid(), sales: '林佳穎', actualSales: '', note: '已配車', status: '可領牌',
-          model: 'Jimny', color: '軍綠', customer: '鄭宇翔', vin: 'JSAGJB74V00778899',
-          plate: '', orderDate: '2026-04-06', deliveryDate: '2026-04-29', plateDate: '',
-          price: '84.9萬', deposit: '50000', loan: '現金', insurance: '明台產險',
-          accessories: '原廠車頂架、避光墊', source: '網路', phone: '0955-234-567',
-          warranty: '', tradeIn: '', adminNote: '尾款已匯，待客戶選號'
-        },
-        {
-          id: uid(), sales: '張哲維', actualSales: '', note: '', status: '待配車',
-          model: 'Vitara', color: '黑', customer: '許志明', vin: '',
-          plate: '', orderDate: '2026-04-10', deliveryDate: '5月中旬', plateDate: '',
-          price: '94萬', deposit: '20000', loan: '台新銀行', insurance: '和泰產險',
-          accessories: '環景系統', source: '展間', phone: '0966-321-888',
-          warranty: '', tradeIn: '', adminNote: ''
-        },
-        {
-          id: uid(), sales: '吳佩珊', actualSales: '', note: '領牌車', status: '已領牌',
-          model: 'S-Cross', color: '紅', customer: '蔡淑芬', vin: 'TSMJYD22S00443322',
-          plate: 'CAU-8819', orderDate: '2026-04-08', deliveryDate: '2026-04-20', plateDate: '2026-04-16',
-          price: '98萬', deposit: '50000', loan: '匯豐銀行', insurance: '國泰產險',
-          accessories: '鍍膜、隔熱紙', source: '舊客', phone: '0977-990-123',
-          warranty: '已寄出', tradeIn: '', adminNote: ''
-        },
-        {
-          id: uid(), sales: '李冠宇', actualSales: '', note: '問題', status: '問題',
-          model: 'Swift', color: '藍', customer: '劉俊宏', vin: '',
-          plate: '', orderDate: '2026-04-12', deliveryDate: '', plateDate: '',
-          price: '73萬', deposit: '10000', loan: '裕融企業', insurance: '自理',
-          accessories: '', source: '網路', phone: '0988-456-123',
-          warranty: '', tradeIn: '', adminNote: '貸款照會補件中'
-        },
-        {
-          id: uid(), sales: '王俊凱', actualSales: '', note: '', status: '退訂',
-          model: 'Ignis', color: '白', customer: '何小華', vin: '',
-          plate: '', orderDate: '2026-04-03', deliveryDate: '', plateDate: '',
-          price: '69.5萬', deposit: '10000', loan: '現金', insurance: '自理',
-          accessories: '', source: '展間', phone: '0911-222-333',
-          warranty: '', tradeIn: '', adminNote: '家中長輩考量改期購買'
-        }
-      ];
-      return y;
-    }
-
-    // ==========================================
-    // 4. 狀態分類判定核心（完全符合使用者規則）
+    // 4. 狀態分類判定核心（7 大狀態嚴格獨立、絕不混在一起）
     // ==========================================
     function isPlateCar(o) {
       return (o.note || '').includes('領牌車') || (o.status || '').includes('領牌車');
     }
 
-    function isCancelled(o) {
-      return (o.status || '').includes('退訂') || (o.note || '').includes('退訂');
+    // 單一歸類函式：每筆訂單只會歸屬 7 大狀態之一（互不重疊）
+    // 回傳值：'plated' | 'allocated' | 'waitAlloc' | 'canPlate' | 'issue' | 'cancelled' | 'blocked'
+    function getOrderStatCategory(o) {
+      const st = (o.status || '').trim();
+      const nt = (o.note || '').trim();
+
+      // 1. 優先判定明確的異常／終止狀態（狀態欄或註記欄）
+      if (st.includes('退訂') || nt.includes('退訂')) return 'cancelled';
+      if (st.includes('不可') || nt.includes('不可')) return 'blocked';
+      if (st.includes('問題') || st.includes('作廢') || nt.includes('問題') || nt.includes('作廢')) return 'issue';
+
+      // 2. 優先依「狀態 (C 欄)」明確選項歸類，絕不與其他狀態混淆
+      if (st.includes('已領牌') || st.includes('已交車')) return 'plated';
+      if (st.includes('可領牌') || st.includes('送領牌')) return 'canPlate';
+      if (st.includes('已配車')) return 'allocated';
+      if (st.includes('待配車')) return 'waitAlloc';
+
+      // 3. 若狀態欄為空或自訂名稱，則依車牌／領牌日／註記／車身號碼推斷
+      if (Boolean((o.plate || '').trim()) || Boolean((o.plateDate || '').trim())) return 'plated';
+      if (nt.includes('可領牌') || nt.includes('送領牌')) return 'canPlate';
+      if (Boolean((o.vin || '').trim()) || nt.includes('已配車')) return 'allocated';
+      return 'waitAlloc';
     }
 
-    function isIssue(o) {
-      if (isCancelled(o)) return false;
-      const st = o.status || '';
-      const nt = o.note || '';
-      return st.includes('問題') || nt.includes('問題') || nt.includes('不可') || st.includes('不可');
-    }
-
-    function isPlated(o) {
-      if (isCancelled(o)) return false;
-      const st = o.status || '';
-      return st.includes('已領牌') || st.includes('已交車') || Boolean((o.plate || '').trim()) || Boolean((o.plateDate || '').trim()) || isPlateCar(o);
-    }
-
-    function isCanPlate(o) {
-      if (isCancelled(o) || isPlated(o) || isIssue(o)) return false;
-      const st = o.status || '';
-      return st.includes('可領牌') || st.includes('送領牌');
-    }
-
-    // 已配車：排除已領牌與領牌車、退訂、問題；有車身號碼或註記含「已配車」或狀態為可領牌/送領牌皆計入
-    function isAllocated(o) {
-      if (isCancelled(o) || isPlated(o) || isPlateCar(o) || isIssue(o)) return false;
-      const hasVin = Boolean((o.vin || '').trim());
-      const noteAlloc = (o.note || '').includes('已配車');
-      const st = o.status || '';
-      return hasVin || noteAlloc || st.includes('可領牌') || st.includes('送領牌');
-    }
-
-    // 待配車：排除退訂、問題/不可、已領牌、領牌車、已配車
-    function isWaitAlloc(o) {
-      if (isCancelled(o) || isIssue(o) || isPlated(o) || isPlateCar(o) || isAllocated(o)) return false;
-      return true;
-    }
+    function isPlated(o) { return getOrderStatCategory(o) === 'plated'; }
+    function isAllocated(o) { return getOrderStatCategory(o) === 'allocated'; }
+    function isWaitAlloc(o) { return getOrderStatCategory(o) === 'waitAlloc'; }
+    function isCanPlate(o) { return getOrderStatCategory(o) === 'canPlate'; }
+    function isIssue(o) { return getOrderStatCategory(o) === 'issue'; }
+    function isCancelled(o) { return getOrderStatCategory(o) === 'cancelled'; }
+    function isBlocked(o) { return getOrderStatCategory(o) === 'blocked'; }
 
     function matchStatCategory(o, statKey) {
-      switch (statKey) {
-        case 'canPlate': return isCanPlate(o);
-        case 'plated': return isPlated(o);
-        case 'waitAlloc': return isWaitAlloc(o);
-        case 'allocated': return isAllocated(o);
-        case 'cancelled': return isCancelled(o);
-        case 'issue': return isIssue(o);
-        default: return true;
-      }
+      if (!statKey) return true;
+      return getOrderStatCategory(o) === statKey;
     }
 
     function getEffectiveSales(o, basis = 'actual') {
       if (basis === 'actual' && (o.actualSales || '').trim()) {
         return o.actualSales.trim();
-      }
-      return (o.sales || '').trim() || '未指定';
-    }
-
-    // ==========================================
-    // 5. 初始化與本機儲存（含容錯與自動同步）
-    // ==========================================
-    function loadData() {
-      let rawMulti = null, rawYear = null, rawSettings = null, rawCloud = null;
-      try {
-        rawMulti = localStorage.getItem(STORAGE_KEYS.MULTI_DATA);
-        rawYear = localStorage.getItem(STORAGE_KEYS.ACTIVE_YEAR);
-        rawSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-        rawCloud = localStorage.getItem(STORAGE_KEYS.CLOUD);
-      } catch (e) {
-        console.warn('localStorage 讀取受限，使用記憶體模式', e);
+      // 確保所有陣列完整，並自動補齊新版分開列出的全部核心狀態選項
+      ['salesList','modelList','insuranceList','loanList','statusList','noteList'].forEach(k => {
+        if (!Array.isArray(settings[k]) || settings[k].length === 0) {
+          settings[k] = JSON.parse(JSON.stringify(DEFAULT_SETTINGS[k]));
+        }
+      });
+      if ((settings.statusVersion || 0) < 2) {
+        const coreStatuses = ['已領牌','已配車','待配車','可領牌','送領牌','問題','作廢','退訂','不可','已交車'];
+        coreStatuses.forEach(s => {
+          if (!settings.statusList.includes(s)) settings.statusList.push(s);
+        });
+        const coreNotes = ['已配車','領牌車','問題','作廢','不可'];
+        coreNotes.forEach(n => {
+          if (!settings.noteList.includes(n)) settings.noteList.push(n);
+        });
+        settings.statusVersion = 2;
       }
 
       try {
@@ -1370,12 +1183,13 @@ function doPost(e) {
     // 7. 分頁 1：統計卡、點擊展開明細、各車型表、訂單列表
     // ==========================================
     const STAT_DEFS = [
-      { key: 'canPlate', label: '可領牌 / 送領', color: 'indigo', icon: 'file-check-2' },
       { key: 'plated', label: '已領牌', color: 'emerald', icon: 'check-circle-2' },
-      { key: 'allocated', label: '已配車(未領)', color: 'sky', icon: 'truck' },
+      { key: 'allocated', label: '已配車', color: 'sky', icon: 'truck' },
       { key: 'waitAlloc', label: '待配車', color: 'amber', icon: 'clock' },
-      { key: 'issue', label: '有問題', color: 'rose', icon: 'alert-circle' },
-      { key: 'cancelled', label: '退訂', color: 'slate', icon: 'x-circle' }
+      { key: 'canPlate', label: '可/送領牌', color: 'indigo', icon: 'file-check-2' },
+      { key: 'issue', label: '問題/作廢', color: 'rose', icon: 'alert-circle' },
+      { key: 'cancelled', label: '退訂', color: 'slate', icon: 'x-circle' },
+      { key: 'blocked', label: '不可', color: 'orange', icon: 'ban' }
     ];
 
     function renderStatCards() {
@@ -1383,12 +1197,13 @@ function doPost(e) {
       const grid = document.getElementById('statCardsGrid');
 
       const colorMap = {
-        indigo: { bg: 'bg-indigo-50', border: 'border-indigo-200', ring: 'ring-indigo-500', text: 'text-indigo-700', num: 'text-indigo-900' },
         emerald: { bg: 'bg-emerald-50', border: 'border-emerald-200', ring: 'ring-emerald-500', text: 'text-emerald-700', num: 'text-emerald-900' },
         sky: { bg: 'bg-sky-50', border: 'border-sky-200', ring: 'ring-sky-500', text: 'text-sky-700', num: 'text-sky-900' },
         amber: { bg: 'bg-amber-50', border: 'border-amber-200', ring: 'ring-amber-500', text: 'text-amber-700', num: 'text-amber-900' },
+        indigo: { bg: 'bg-indigo-50', border: 'border-indigo-200', ring: 'ring-indigo-500', text: 'text-indigo-700', num: 'text-indigo-900' },
         rose: { bg: 'bg-rose-50', border: 'border-rose-200', ring: 'ring-rose-500', text: 'text-rose-700', num: 'text-rose-900' },
-        slate: { bg: 'bg-slate-100', border: 'border-slate-300', ring: 'ring-slate-500', text: 'text-slate-600', num: 'text-slate-800' }
+        slate: { bg: 'bg-slate-100', border: 'border-slate-300', ring: 'ring-slate-500', text: 'text-slate-600', num: 'text-slate-800' },
+        orange: { bg: 'bg-orange-50', border: 'border-orange-200', ring: 'ring-orange-500', text: 'text-orange-700', num: 'text-orange-900' }
       };
 
       grid.innerHTML = STAT_DEFS.map(def => {
@@ -1535,7 +1350,8 @@ function doPost(e) {
         waitAlloc: arr.filter(o => isWaitAlloc(o)).length,
         canPlate: arr.filter(o => isCanPlate(o)).length,
         issue: arr.filter(o => isIssue(o)).length,
-        cancelled: arr.filter(o => isCancelled(o)).length
+        cancelled: arr.filter(o => isCancelled(o)).length,
+        blocked: arr.filter(o => isBlocked(o)).length
       });
 
       const newOrders = list.filter(o => !isPlateCar(o));
@@ -1558,6 +1374,7 @@ function doPost(e) {
             <td class="px-2.5 py-1.5 text-center text-indigo-700 font-bold">${r.canPlate || '-'}</td>
             <td class="px-2.5 py-1.5 text-center text-rose-600 font-bold">${r.issue || '-'}</td>
             <td class="px-2.5 py-1.5 text-center text-slate-500">${r.cancelled || '-'}</td>
+            <td class="px-2.5 py-1.5 text-center text-orange-700 font-bold">${r.blocked || '-'}</td>
           </tr>`;
       });
 
@@ -1572,6 +1389,7 @@ function doPost(e) {
           <td class="px-2.5 py-2 text-center">${newSum.canPlate}</td>
           <td class="px-2.5 py-2 text-center">${newSum.issue}</td>
           <td class="px-2.5 py-2 text-center">${newSum.cancelled}</td>
+          <td class="px-2.5 py-2 text-center">${newSum.blocked}</td>
         </tr>`;
 
       const pcSum = calcRow(plateCarOrders);
@@ -1585,6 +1403,7 @@ function doPost(e) {
           <td class="px-2.5 py-2 text-center">${pcSum.canPlate}</td>
           <td class="px-2.5 py-2 text-center">${pcSum.issue}</td>
           <td class="px-2.5 py-2 text-center">${pcSum.cancelled}</td>
+          <td class="px-2.5 py-2 text-center">${pcSum.blocked}</td>
         </tr>`;
 
       const allSum = calcRow(list);
@@ -1598,6 +1417,7 @@ function doPost(e) {
           <td class="px-2.5 py-2 text-center">${allSum.canPlate}</td>
           <td class="px-2.5 py-2 text-center">${allSum.issue}</td>
           <td class="px-2.5 py-2 text-center">${allSum.cancelled}</td>
+          <td class="px-2.5 py-2 text-center">${allSum.blocked}</td>
         </tr>`;
 
       document.getElementById('modelBreakdownTbody').innerHTML = html;
@@ -1661,9 +1481,11 @@ function doPost(e) {
     function getStatusBadgeClass(status) {
       const s = status || '';
       if (s.includes('已領牌') || s.includes('已交車')) return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      if (s.includes('已配車')) return 'bg-sky-100 text-sky-800 border-sky-200';
       if (s.includes('送領牌')) return 'bg-purple-100 text-purple-800 border-purple-200';
       if (s.includes('可領牌')) return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-      if (s.includes('問題') || s.includes('不可')) return 'bg-rose-100 text-rose-800 border-rose-200';
+      if (s.includes('問題') || s.includes('作廢')) return 'bg-rose-100 text-rose-800 border-rose-200';
+      if (s.includes('不可')) return 'bg-orange-100 text-orange-800 border-orange-200';
       if (s.includes('退訂')) return 'bg-slate-200 text-slate-600 border-slate-300';
       return 'bg-amber-100 text-amber-800 border-amber-200';
     }
@@ -1672,7 +1494,8 @@ function doPost(e) {
       const n = note || '';
       if (n.includes('已配車')) return 'bg-sky-100 text-sky-800 border-sky-200';
       if (n.includes('領牌車')) return 'bg-purple-100 text-purple-800 border-purple-200';
-      if (n.includes('問題') || n.includes('不可')) return 'bg-rose-100 text-rose-800 border-rose-200';
+      if (n.includes('問題') || n.includes('作廢')) return 'bg-rose-100 text-rose-800 border-rose-200';
+      if (n.includes('不可')) return 'bg-orange-100 text-orange-800 border-orange-200';
       return 'bg-slate-100 text-slate-700 border-slate-200';
     }
 
@@ -1909,7 +1732,7 @@ function doPost(e) {
         document.getElementById('f_sales').value = settings.salesList[0] || '';
         document.getElementById('f_actualSales').value = '';
         document.getElementById('f_note').value = '';
-        document.getElementById('f_status').value = settings.statusList[0] || '待配車';
+        document.getElementById('f_status').value = settings.statusList.includes('待配車') ? '待配車' : (settings.statusList[0] || '待配車');
         document.getElementById('f_monthIdx').value = String(currentMonthIdx);
         document.getElementById('f_model').value = settings.modelList[0] || '';
         document.getElementById('f_color').value = '';
