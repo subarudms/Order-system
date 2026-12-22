@@ -1,0 +1,2945 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="鳳山所訂單" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>鳳山所訂單資料管理系統 | 正式雲端同步版</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- SheetJS (支援完整多工作表 Excel 讀寫) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    body {
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+    }
+    .sheet-enter {
+      animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: fadeInDown 0.22s ease-out;
+    }
+    @keyframes fadeInDown {
+      from { transform: translate(-50%, -14px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-24">
+
+  <!-- ==================== 頂部固定導覽列 ==================== -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 shadow-inner">
+          <i data-lucide="car-front" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">鳳山所訂單資料</h1>
+            <select id="yearSelector" onchange="handleYearChange(this.value)" title="切換年度或開立新年度"
+              class="bg-slate-800 text-amber-300 border border-slate-600 rounded-lg px-1.5 py-0.5 text-xs font-bold outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+            </select>
+          </div>
+          <p class="text-[10px] text-slate-400 hidden sm:block">正式版 · 支援 Google 雲端自動備份與 1:1 Excel 共用</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- 快速新增訂單 (頂部常駐) -->
+        <button onclick="openOrderModal()" title="新增一筆訂單"
+          class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 active:scale-95 text-xs font-bold text-white shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>新增</span>
+        </button>
+
+        <!-- Google 雲端同步備份 -->
+        <button id="btnCloudSync" onclick="openCloudModal()" title="Google 試算表雲端備份與同步"
+          class="relative flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-bold text-white shadow-sm transition">
+          <i id="iconCloudSync" data-lucide="cloud" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">雲端</span>
+          <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-300 ring-2 ring-indigo-600"></span>
+        </button>
+
+        <!-- 卡片 / 表格切換 -->
+        <button id="btnToggleView" onclick="toggleViewMode()" title="切換卡片/表格檢視"
+          class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-medium border border-slate-700 transition">
+          <i id="iconViewMode" data-lucide="table-2" class="w-4 h-4 text-blue-400"></i>
+          <span id="textViewMode" class="hidden sm:inline">表格檢視</span>
+        </button>
+
+        <!-- Excel 雙向同步 -->
+        <button onclick="openExcelModal()" title="匯入原檔 / 1:1 匯出 Excel"
+          class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-bold text-white shadow-sm transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Excel</span>
+        </button>
+
+        <!-- 後台設定 -->
+        <button onclick="openAdminAuth()" title="營業所設定"
+          class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white border border-slate-700 transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 主功能分頁列 -->
+    <div class="bg-slate-800/95 border-t border-slate-700/80">
+      <div class="max-w-7xl mx-auto px-2 sm:px-5 flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <button onclick="switchMainTab('orders')" id="tab-orders"
+          class="main-tab flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold border-b-2 whitespace-nowrap transition">
+          <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> 月份訂單表
+        </button>
+        <button onclick="switchMainTab('cycle')" id="tab-cycle"
+          class="main-tab flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold border-b-2 whitespace-nowrap transition">
+          <i data-lucide="timer" class="w-3.5 h-3.5"></i> 業代週期/補單
+        </button>
+        <button onclick="switchMainTab('warranty')" id="tab-warranty"
+          class="main-tab flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold border-b-2 whitespace-nowrap transition">
+          <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i> 保證書 & APP
+        </button>
+        <button onclick="switchMainTab('summary')" id="tab-summary"
+          class="main-tab flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold border-b-2 whitespace-nowrap transition">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> 總結算
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 1~12 月份橫向選擇條 ==================== -->
+  <div id="monthBarWrapper" class="sticky top-[92px] z-20 bg-white border-b border-slate-200 shadow-2xs">
+    <div class="max-w-7xl mx-auto px-2.5 sm:px-5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="monthSelectorBar">
+    </div>
+  </div>
+
+  <!-- ==================== 主內容容器 ==================== -->
+  <main id="mainContainer" class="max-w-3xl mx-auto px-3 sm:px-5 pt-3.5 transition-all duration-300">
+
+    <!-- ==================== TAB 1: 月份訂單表 ==================== -->
+    <div id="view-orders" class="space-y-3.5">
+
+      <!-- 1. 領牌與配車狀態 6 大即時統計看板 -->
+      <section class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 px-0.5">
+          <h2 class="text-xs font-bold text-slate-700 flex items-center gap-1.5 min-w-0">
+            <i data-lucide="pie-chart" class="w-3.5 h-3.5 text-blue-600 shrink-0"></i>
+            <span id="statusStatsTitle" class="truncate">當月領牌與配車統計</span>
+          </h2>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="statusStatsScope" class="text-[11px] font-medium text-slate-400 hidden sm:inline">點擊卡片快速篩選</span>
+            <button onclick="toggleModelBreakdown()" id="btnToggleBreakdown"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-[11px] font-bold text-slate-700 flex items-center gap-1 transition">
+              <i id="iconToggleBreakdown" data-lucide="chevron-up" class="w-3.5 h-3.5 text-blue-600"></i>
+              <span id="textToggleBreakdown">收合車型明細</span>
+            </button>
+          </div>
+        </div>
+        <div id="statusStatsGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+
+        <!-- 各車型領牌與配車統計表（新車 / 領牌車分開計算 + 總計） -->
+        <div id="modelBreakdownWrapper" class="pt-2 border-t border-slate-100 space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+              <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-600"></i>
+              各車型統計（新車 / 領牌車分計）
+            </span>
+            <span id="activeCategoryBadge" class="hidden px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold"></span>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-[11px] sm:text-xs whitespace-nowrap">
+              <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <tr>
+                  <th class="px-2.5 py-2 font-bold sticky left-0 bg-slate-100 z-10 border-r border-slate-200">車型 / 類別</th>
+                  <th class="px-2 py-2 font-bold text-center text-cyan-800">可領牌</th>
+                  <th class="px-2 py-2 font-bold text-center text-emerald-800">已領牌</th>
+                  <th class="px-2 py-2 font-bold text-center text-amber-800">待配車</th>
+                  <th class="px-2 py-2 font-bold text-center text-blue-800">已配車</th>
+                  <th class="px-2 py-2 font-bold text-center text-rose-800">有問題</th>
+                  <th class="px-2 py-2 font-bold text-center text-slate-600">退訂</th>
+                </tr>
+              </thead>
+              <tbody id="modelBreakdownBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 輔助 KPI 橫向條 -->
+      <section id="kpiContainer" class="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x py-0.5"></section>
+
+      <!-- 搜尋、篩選與殘單結轉工具列 -->
+      <section class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="searchInput" type="text" oninput="renderOrdersTab()"
+              placeholder="搜尋車主、企編、車牌、車身、備註..."
+              class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            <button id="btnClearSearch" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <i data-lucide="x-circle" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <button onclick="openCarryOverModal()" title="將本月未領牌殘單一鍵結轉到下個月"
+            class="shrink-0 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1 transition">
+            <i data-lucide="forward" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">殘單轉下月</span>
+            <span class="sm:hidden">轉下月</span>
+          </button>
+          <button onclick="openOrderModal()" title="新增訂單至本月"
+            class="shrink-0 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1 shadow-sm transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>新增訂單</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <select id="filterSales" onchange="renderOrdersTab()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500"></select>
+          <select id="filterModel" onchange="renderOrdersTab()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500"></select>
+          <select id="filterStatus" onchange="renderOrdersTab()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500"></select>
+          <select id="filterNoteFlag" onchange="renderOrdersTab()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-blue-500"></select>
+        </div>
+
+        <!-- 車型透視快篩統計條 -->
+        <div id="modelPivotBar" class="hidden bg-indigo-50/80 border border-indigo-200 rounded-xl px-3 py-2 text-xs"></div>
+
+        <div class="flex items-center justify-between text-[11px] text-slate-500 px-0.5">
+          <span id="resultCountText" class="font-medium">載入中...</span>
+          <button id="btnResetFilters" onclick="resetAllFilters()" class="hidden text-blue-600 font-bold hover:underline flex items-center gap-1">
+            <i data-lucide="rotate-ccw" class="w-3 h-3"></i> 清除全部篩選
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. 訂單列表 (卡片 / 1:1 類 Excel 24欄表格) -->
+      <div id="cardViewContainer" class="space-y-3"></div>
+
+      <div id="tableViewContainer" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+            <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <tr>
+                <th class="px-2.5 py-2.5 font-bold sticky left-0 bg-slate-100 z-10 border-r border-slate-200">業代</th>
+                <th class="px-2.5 py-2.5 font-bold">註</th>
+                <th class="px-2.5 py-2.5 font-bold">狀態</th>
+                <th class="px-2.5 py-2.5 font-bold">車型</th>
+                <th class="px-2.5 py-2.5 font-bold">車色</th>
+                <th class="px-2.5 py-2.5 font-bold">車主</th>
+                <th class="px-2.5 py-2.5 font-bold">企編</th>
+                <th class="px-2.5 py-2.5 font-bold">訂單</th>
+                <th class="px-2.5 py-2.5 font-bold">車身</th>
+                <th class="px-2.5 py-2.5 font-bold">車牌</th>
+                <th class="px-2.5 py-2.5 font-bold">保險</th>
+                <th class="px-2.5 py-2.5 font-bold text-right">保險金額</th>
+                <th class="px-2.5 py-2.5 font-bold">購買方式</th>
+                <th class="px-2.5 py-2.5 font-bold">貸款公司</th>
+                <th class="px-2.5 py-2.5 font-bold">APP安裝</th>
+                <th class="px-2.5 py-2.5 font-bold">保證書</th>
+                <th class="px-2.5 py-2.5 font-bold">購別</th>
+                <th class="px-2.5 py-2.5 font-bold">來源</th>
+                <th class="px-2.5 py-2.5 font-bold">備註</th>
+                <th class="px-2.5 py-2.5 font-bold">日期</th>
+                <th class="px-2.5 py-2.5 font-bold">交期</th>
+                <th class="px-2.5 py-2.5 font-bold text-right">訂金</th>
+                <th class="px-2.5 py-2.5 font-bold">入款方式</th>
+                <th class="px-2.5 py-2.5 font-bold">是否代匯</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 無資料空狀態 -->
+      <div id="emptyState" class="hidden bg-white rounded-2xl p-9 text-center border border-slate-200 shadow-sm">
+        <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
+          <i data-lucide="inbox" class="w-6 h-6"></i>
+        </div>
+        <p class="text-sm font-bold text-slate-700 mb-1">目前沒有符合條件的訂單資料</p>
+        <p class="text-xs text-slate-400 mb-4">您可以直接新增訂單、從 Google 雲端拉取，或匯入原檔 Excel</p>
+        <div class="flex items-center justify-center gap-2 flex-wrap">
+          <button onclick="openOrderModal()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition">
+            ＋ 新增訂單
+          </button>
+          <button onclick="openExcelModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition">
+            匯入原檔 Excel
+          </button>
+          <button onclick="resetAllFilters()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-200 transition">
+            清除篩選
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: 業代收單週期與補單追蹤 ==================== -->
+    <div id="view-cycle" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="timer" class="w-4 h-4 text-blue-600"></i>
+              <span id="cycleMonthTitle">四月</span> 業代收單週期與補單追蹤
+            </h2>
+            <p id="cycleRangeDesc" class="text-xs text-slate-500 mt-0.5">
+              計算週期：上月 26 日 ～ 本月 25 日（1:1 復刻原檔 AF~AJ 欄公式）
+            </p>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+            <span class="text-slate-600 font-medium">預設目標週期：</span>
+            <select id="cycleTargetDays" onchange="renderCycleView()" class="bg-white border border-slate-300 rounded-lg px-2 py-1 font-bold text-blue-700 outline-none">
+              <option value="6">6 天/單</option>
+              <option value="7" selected>7 天/單</option>
+              <option value="8">8 天/單</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm whitespace-nowrap">
+            <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5 font-bold">業代</th>
+                <th class="px-3 py-2.5 font-bold text-center">週期收單數</th>
+                <th class="px-3 py-2.5 font-bold">最後收單日</th>
+                <th class="px-3 py-2.5 font-bold text-center">天數差異</th>
+                <th class="px-3 py-2.5 font-bold text-center">需補單數 (基準4單)</th>
+                <th class="px-3 py-2.5 font-bold text-center">本月已領牌</th>
+              </tr>
+            </thead>
+            <tbody id="cycleTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3 leading-relaxed">
+          * 公式說明：天數差異 = (最後收單日 - 上月25日) - (週期收單數 - 1) × 目標天數。負值代表進度超前（綠燈），正值代表節奏落後（紅燈）。需補單數 = MAX(0, ROUNDUP(30/8, 0) - 週期收單數)。
+        </p>
+      </div>
+
+      <!-- 業代 × 車型 交叉統計 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-1.5">
+          <i data-lucide="grid" class="w-4 h-4 text-indigo-600"></i>
+          當月「業代 × 車型」領牌 / 訂單分佈
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs whitespace-nowrap" id="salesModelMatrixTable"></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: 保證書簽收明細 & APP 安裝追蹤 ==================== -->
+    <div id="view-warranty" class="hidden space-y-3.5">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="file-check-2" class="w-4 h-4 text-emerald-600"></i>
+              <span>保證書簽收明細 & APP 安裝追蹤</span>
+              <span id="warrantyYearBadge" class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-bold">115年度</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">跨該年度 1~12 月自動彙整，點擊按鈕即可一鍵切換已繳 / 已安裝</p>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="setWarrantyFilter('pending')" id="wf-pending" class="px-3 py-1.5 rounded-xl text-xs font-bold transition">待追繳/未裝</button>
+            <button onclick="setWarrantyFilter('all')" id="wf-all" class="px-3 py-1.5 rounded-xl text-xs font-bold transition">全部已領牌</button>
+          </div>
+        </div>
+        <div id="warrantyStatsBar" class="grid grid-cols-3 gap-2"></div>
+      </div>
+
+      <div id="warrantyListContainer" class="space-y-2.5"></div>
+    </div>
+
+    <!-- ==================== TAB 4: 年度總結算 ==================== -->
+    <div id="view-summary" class="hidden space-y-4">
+      <div id="annualKpiGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <h2 class="text-sm sm:text-base font-bold text-slate-900 mb-3 flex items-center gap-1.5">
+          <i data-lucide="calendar-range" class="w-4 h-4 text-blue-600"></i>
+          <span id="summaryYearTitle">115年度 1~12月 營業所總結算表</span>
+        </h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm whitespace-nowrap">
+            <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5 font-bold">月份</th>
+                <th class="px-3 py-2.5 font-bold text-right">當月新收單</th>
+                <th class="px-3 py-2.5 font-bold text-right">已領牌/領牌車</th>
+                <th class="px-3 py-2.5 font-bold text-right">新車殘單/訂單</th>
+                <th class="px-3 py-2.5 font-bold text-right">退購</th>
+                <th class="px-3 py-2.5 font-bold text-right">保險總額</th>
+              </tr>
+            </thead>
+            <tbody id="summaryMonthTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <h2 class="text-sm sm:text-base font-bold text-slate-900 mb-3 flex items-center gap-1.5">
+          <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+          全年度業代領牌 & 保險業績排行
+        </h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm whitespace-nowrap">
+            <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5 font-bold">業代</th>
+                <th class="px-3 py-2.5 font-bold text-right">累積已領牌</th>
+                <th class="px-3 py-2.5 font-bold text-right">累積保險總額</th>
+                <th class="px-3 py-2.5 font-bold text-right">保證書未繳</th>
+                <th class="px-3 py-2.5 font-bold text-right">APP未裝</th>
+              </tr>
+            </thead>
+            <tbody id="summarySalesTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 懸浮新增訂單按鈕 (FAB) ==================== -->
+  <button id="fabAddOrder" onclick="openOrderModal()"
+    class="fixed bottom-6 right-4 z-40 flex items-center gap-1.5 px-4 py-3 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-lg shadow-blue-600/30 transition">
+    <i data-lucide="plus" class="w-4 h-4"></i>
+    <span>新增訂單</span>
+  </button>
+
+  <!-- ==================== 1. 新增 / 編輯訂單抽屜 (完整對應 A~X 24欄) ==================== -->
+  <div id="orderModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeOrderModal()"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col sheet-enter">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 shrink-0">
+        <div>
+          <h2 id="orderModalTitle" class="text-base font-bold text-slate-900">新增訂單</h2>
+          <p id="orderModalMonthHint" class="text-[11px] text-blue-600 font-medium">所屬月份工作表：一月</p>
+        </div>
+        <button onclick="closeOrderModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="orderForm" onsubmit="saveOrder(event)" novalidate class="overflow-y-auto p-4 sm:p-5 space-y-5 flex-1">
+        <input type="hidden" id="editUid" />
+        <input type="hidden" id="editMonthIdx" />
+
+        <!-- 區塊 1: 基本與車輛資料 (A~F 欄) -->
+        <div class="space-y-3">
+          <h3 class="text-xs font-bold text-blue-600 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="user-check" class="w-3.5 h-3.5"></i> 基本與車輛資料 (A~F 欄)
+          </h3>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">業代 (A) <span class="text-red-500">*</span></label>
+              <select id="fSalesRep" required class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">註 (B)</label>
+              <select id="fNoteFlag" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="可">可</option>
+                <option value="待配車">待配車</option>
+                <option value="問題">問題</option>
+                <option value="不可">不可</option>
+                <option value="領牌車">領牌車</option>
+                <option value="退">退</option>
+                <option value="">(空白)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">狀態 (C)</label>
+              <select id="fStatus" class="w-full px-2.5 py-2 bg-blue-50/70 border border-blue-200 text-blue-900 font-bold rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="訂單">訂單</option>
+                <option value="新車殘單">新車殘單</option>
+                <option value="已領牌">已領牌</option>
+                <option value="領牌車">領牌車</option>
+                <option value="退購">退購</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">車型 (D) <span class="text-red-500">*</span></label>
+              <select id="fModel" required class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">車色 (E)</label>
+              <input id="fColor" type="text" placeholder="灰 / 銀 / 黃灰"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">車主 (F) <span class="text-red-500">*</span></label>
+              <input id="fOwner" type="text" required placeholder="車主姓名"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- 區塊 2: 單號與配車領牌 (G~J 欄) -->
+        <div class="space-y-3">
+          <h3 class="text-xs font-bold text-blue-600 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="hash" class="w-3.5 h-3.5"></i> 單號、車身與車牌 (G~J 欄)
+          </h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">企編 (G)</label>
+              <input id="fCorpCode" type="text" placeholder="K2611-15005"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono uppercase focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">訂單號 (H)</label>
+              <input id="fOrderNo" type="text" placeholder="1140785"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">車身 (I)</label>
+              <input id="fVin" type="text" placeholder="105815"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono uppercase focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">車牌 (J)</label>
+              <input id="fPlate" type="text" placeholder="CAU-6362"
+                class="w-full px-2.5 py-2 bg-amber-50/70 border border-amber-200 rounded-xl text-xs font-mono font-bold uppercase focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- 區塊 3: 保險與貸款 (K~N 欄) -->
+        <div class="space-y-3">
+          <h3 class="text-xs font-bold text-blue-600 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> 保險與付款方式 (K~N 欄)
+          </h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">保險 / 公司 (K)</label>
+              <select id="fInsurance" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">保險金額 (L)</label>
+              <input id="fInsuranceAmt" type="number" inputmode="numeric" placeholder="0"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">購買方式 (M)</label>
+              <select id="fPayMethod" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">(未填)</option>
+                <option value="現金">現金</option>
+                <option value="分期">分期</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">貸款銀行 (N)</label>
+              <select id="fLoanComp" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- 區塊 4: 交車檢核、來源與備註 (O~S 欄) -->
+        <div class="space-y-3">
+          <h3 class="text-xs font-bold text-blue-600 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="check-square" class="w-3.5 h-3.5"></i> APP、保證書、購別與來源 (O~S 欄)
+          </h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">APP安裝 (O)</label>
+              <select id="fAppInstalled" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">(未填)</option>
+                <option value="未安裝">未安裝</option>
+                <option value="已安裝">已安裝</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">保證書 (P)</label>
+              <select id="fWarranty" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">(未填)</option>
+                <option value="未繳">未繳</option>
+                <option value="已繳">已繳</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">購別 (Q)</label>
+              <select id="fBuyType" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">(未填)</option>
+                <option value="首購">首購</option>
+                <option value="他牌">他牌</option>
+                <option value="本牌">本牌</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">來源 (R)</label>
+              <select id="fSource" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">(未填)</option>
+                <option value="來店">來店</option>
+                <option value="介紹">介紹</option>
+                <option value="網路">網路</option>
+                <option value="續購">續購</option>
+                <option value="外展">外展</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">備註 (S)</label>
+            <input id="fNotes" type="text" placeholder="例如：2026領牌、配件需求..."
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- 區塊 5: 日期、交期與訂金入款 (T~X 欄) -->
+        <div class="space-y-3">
+          <h3 class="text-xs font-bold text-blue-600 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> 日期、交期與訂金入款 (T~X 欄)
+          </h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">收單日期 (T)</label>
+              <input id="fOrderDate" type="date"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">交期 (U)</label>
+              <input id="fDeliveryDate" type="date"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">訂金 (V)</label>
+              <input id="fDeposit" type="number" inputmode="numeric" placeholder="10000"
+                class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">入款方式 (W)</label>
+              <select id="fDepositMethod" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">(未填)</option>
+                <option value="現金">現金</option>
+                <option value="刷卡">刷卡</option>
+                <option value="匯款">匯款</option>
+                <option value="全貸">全貸</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">是否代匯 (X)</label>
+              <select id="fProxyRemit" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="">(未填)</option>
+                <option value="否">否</option>
+                <option value="是">是</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 rounded-b-2xl flex items-center justify-between gap-2 shrink-0">
+        <button id="btnDeleteOrder" type="button" onclick="confirmDeleteCurrentOrder()"
+          class="hidden px-3.5 py-2.5 rounded-xl text-red-600 hover:bg-red-50 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i> 刪除
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeOrderModal()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold text-xs sm:text-sm hover:bg-slate-100">取消</button>
+          <button type="button" onclick="saveOrder(event)" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-sm transition">儲存訂單</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. Excel 雙向無縫同步 Modal ==================== -->
+  <div id="excelModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeExcelModal()"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[92%] max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-600 text-white">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          <h2 class="text-base font-bold">鳳山所 Excel 1:1 雙向同步</h2>
+        </div>
+        <button onclick="closeExcelModal()" class="p-1 rounded-full hover:bg-emerald-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
+        <div class="flex items-center justify-between bg-slate-100 px-3.5 py-2 rounded-xl text-xs">
+          <span class="text-slate-600 font-medium">目前匯入 / 匯出作用年度</span>
+          <span id="excelActiveYearBadge" class="font-bold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-lg">115年度</span>
+        </div>
+
+        <!-- 匯入原檔 12 個月 -->
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="upload-cloud" class="w-4 h-4 text-blue-600"></i> 匯入原檔 (115鳳山所訂單資料.xlsx)
+          </h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            系統會自動偵測檔案內的「一月 ～ 十二月」工作表，將 A~X 全部 24 個欄位一次載入，並自動同步業代、車型、保險與貸款清單。
+          </p>
+          <label class="flex flex-col items-center justify-center gap-2 p-5 border-2 border-dashed border-blue-300 rounded-xl bg-blue-50/60 hover:bg-blue-50 cursor-pointer transition">
+            <i data-lucide="file-up" class="w-7 h-7 text-blue-600"></i>
+            <span class="text-sm font-bold text-blue-900">點擊選取 115鳳山所訂單資料.xlsx</span>
+            <span class="text-[11px] text-blue-600">全程於手機/電腦本機讀取，不上傳雲端</span>
+            <input id="excelImportInput" type="file" accept=".xlsx,.xls" onchange="handleImportFullWorkbook(event)" class="hidden" />
+          </label>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- 1:1 無差別匯出 -->
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4 text-emerald-600"></i> 1:1 無差別匯出 Excel (.xlsx)
+          </h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            完全保留鳳山所原始 A~X 24 欄位順序與表頭，並自動附帶「保證書簽收明細」與「總結算」工作表。
+          </p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="exportFullWorkbook('current')"
+              class="flex flex-col items-center justify-center gap-1 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition">
+              <i data-lucide="file-text" class="w-5 h-5 text-emerald-600"></i>
+              <span class="text-xs font-bold">匯出目前月份</span>
+              <span id="exportCurMonthHint" class="text-[11px] text-emerald-600">(115年一月)</span>
+            </button>
+            <button onclick="exportFullWorkbook('all')"
+              class="flex flex-col items-center justify-center gap-1 p-3.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 transition">
+              <i data-lucide="layers" class="w-5 h-5 text-blue-600"></i>
+              <span class="text-xs font-bold">匯出全年度14分頁</span>
+              <span class="text-[11px] text-blue-600">1~12月+保證書+結算</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. 後台密碼與設定 Modal ==================== -->
+  <div id="adminAuthModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeAdminAuth()"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-sm bg-white rounded-2xl shadow-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="lock" class="w-4 h-4"></i> 營業所後台登入
+        </h2>
+        <button onclick="closeAdminAuth()" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="verifyAdminPassword(event)" class="space-y-4">
+        <input id="adminPasswordInput" type="password" inputmode="numeric" required placeholder="請輸入密碼"
+          class="w-full px-4 py-3 text-center text-lg tracking-widest font-bold bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" />
+        <p class="text-xs text-blue-600 font-medium text-center bg-blue-50 py-1.5 rounded-lg">預設管理密碼：8888</p>
+        <p id="adminAuthError" class="hidden text-xs text-red-600 font-medium text-center">密碼錯誤，請重新輸入</p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">進入設定</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="adminSettingsModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeAdminSettings()"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[88vh] flex flex-col sheet-enter">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h2 class="text-base font-bold text-slate-900">鳳山所名單與系統設定</h2>
+        <button onclick="closeAdminSettings()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="overflow-y-auto p-5 space-y-5 flex-1">
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold text-slate-500 uppercase">業代名單</h3>
+          <div class="flex gap-2">
+            <input id="newSalesRepInput" type="text" placeholder="輸入新業代姓名" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+            <button onclick="addSalesRep()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold">新增</button>
+          </div>
+          <div id="adminSalesList" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+        <hr class="border-slate-100" />
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold text-slate-500 uppercase">車型清單</h3>
+          <div class="flex gap-2">
+            <input id="newCarModelInput" type="text" placeholder="輸入車型 (例如 SC2, Jimny)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+            <button onclick="addCarModel()" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold">新增</button>
+          </div>
+          <div id="adminModelList" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+        <hr class="border-slate-100" />
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold text-slate-500 uppercase">保險公司 / 保險選項</h3>
+          <div class="flex gap-2">
+            <input id="newInsuranceInput" type="text" placeholder="輸入保險公司或險種 (例如 富邦產險, 乙式)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+            <button onclick="addInsuranceOption()" class="px-4 py-2 bg-purple-600 text-white rounded-xl text-xs font-bold">新增</button>
+          </div>
+          <div id="adminInsuranceList" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+        <hr class="border-slate-100" />
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold text-slate-500 uppercase">貸款銀行 / 貸款公司</h3>
+          <div class="flex gap-2">
+            <input id="newLoanBankInput" type="text" placeholder="輸入貸款銀行或公司 (例如 台新, 中租)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+            <button onclick="addLoanBank()" class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">新增</button>
+          </div>
+          <div id="adminLoanList" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+        <hr class="border-slate-100" />
+        <div class="space-y-2">
+          <h3 class="text-xs font-bold text-slate-500 uppercase">修改管理密碼</h3>
+          <div class="flex gap-2">
+            <input id="newPasswordInput" type="password" placeholder="輸入新密碼 (至少4碼)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none" />
+            <button onclick="updateAdminPassword()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold">更新</button>
+          </div>
+        </div>
+        <hr class="border-slate-100" />
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <h4 class="text-xs font-bold text-amber-900">重置為預設鳳山所範例資料</h4>
+            <p class="text-[11px] text-amber-700 mt-0.5">清除目前資料並恢復內建範例。</p>
+          </div>
+          <button onclick="confirmResetSampleData()" class="px-3.5 py-2 bg-amber-600 text-white rounded-xl text-xs font-bold shrink-0">重置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 自訂確認視窗 ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[88%] max-w-xs bg-white rounded-2xl shadow-2xl p-5 text-center">
+      <div class="w-11 h-11 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="alert-circle" class="w-6 h-6"></i>
+      </div>
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900 mb-1">確認操作</h3>
+      <p id="confirmMessage" class="text-xs text-slate-600 mb-5"></p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">取消</button>
+        <button id="confirmActionBtn" class="py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs">確定執行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 開立新年度視窗 ==================== -->
+  <div id="newYearModal" class="fixed inset-0 z-[60] hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeNewYearModal()"></div>
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[90%] max-w-sm bg-white rounded-2xl shadow-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
+          <i data-lucide="calendar-plus" class="w-5 h-5 text-blue-600"></i> 開立新年度資料表
+        </h3>
+        <button onclick="closeNewYearModal()" class="p-1 text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+        舊年度的所有訂單、統計與保證書紀錄將<span class="font-bold text-slate-700">完整保留封存</span>，隨時可從上方年度選單切換回去查詢。
+      </p>
+      <form onsubmit="createNewYear(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">新年度（民國年）</label>
+          <input id="inputNewRocYear" type="number" min="110" max="150" required
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-bold text-center font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+        <label id="carryOverDecWrapper" class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
+          <input id="chkCarryOverDec" type="checkbox" checked class="mt-0.5 rounded text-amber-600 focus:ring-amber-500" />
+          <span id="carryOverDecLabel" class="text-xs text-amber-900 leading-relaxed">
+            同時將前一年度十二月尚未領牌的「新車殘單 / 訂單」自動結轉至新年度一月
+          </span>
+        </label>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" onclick="closeNewYearModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">取消</button>
+          <button type="submit" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">建立並切換</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 6. Google 雲端試算表同步與備份 Modal ==================== -->
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeCloudModal()"></div>
+    <div class="absolute inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col sheet-enter">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-indigo-600 text-white rounded-t-3xl sm:rounded-t-2xl shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5"></i>
+          <div>
+            <h2 class="text-base font-bold leading-tight">Google 雲端備份與 Excel 共用</h2>
+            <p class="text-[11px] text-indigo-100">手機輸入自動同步至 Google 試算表，多裝置即時共享</p>
+          </div>
+        </div>
+        <button onclick="closeCloudModal()" class="p-1 rounded-full hover:bg-indigo-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="overflow-y-auto p-5 space-y-4 flex-1">
+        <!-- 同步狀態列 -->
+        <div id="cloudStatusBanner" class="flex items-center justify-between bg-slate-100 px-3.5 py-2.5 rounded-xl text-xs">
+          <span class="font-bold text-slate-700 flex items-center gap-1.5">
+            <span id="cloudModalDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+            <span id="cloudStatusText">尚未連結 Google 試算表</span>
+          </span>
+          <span id="cloudLastSyncText" class="text-[11px] text-slate-500 font-mono"></span>
+        </div>
+
+        <!-- 連結網址設定 -->
+        <div class="space-y-2.5">
+          <label class="block text-xs font-bold text-slate-700">Google Apps Script 網頁應用程式網址 (URL)</label>
+          <div class="flex gap-2">
+            <input id="inputCloudUrl" type="url" placeholder="https://script.google.com/macros/s/....../exec"
+              class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none" />
+            <button onclick="saveCloudConfig()" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shrink-0">
+              儲存設定
+            </button>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+            <input id="chkAutoSync" type="checkbox" onchange="saveCloudConfig(true)" class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>每次新增、編輯或匯入 Excel 後，自動背景備份至 Google 試算表</span>
+          </label>
+        </div>
+
+        <!-- 手動雙向同步按鈕 -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="syncPushToCloud(false)"
+            class="flex flex-col items-center justify-center gap-1 p-3.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-900 transition">
+            <i data-lucide="cloud-upload" class="w-5 h-5 text-indigo-600"></i>
+            <span class="text-xs font-bold">立即上傳備份</span>
+            <span class="text-[10px] text-indigo-600">手機 → Google 試算表</span>
+          </button>
+          <button onclick="syncPullFromCloud()"
+            class="flex flex-col items-center justify-center gap-1 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-900 transition">
+            <i data-lucide="cloud-download" class="w-5 h-5 text-emerald-600"></i>
+            <span class="text-xs font-bold">從雲端拉取同步</span>
+            <span class="text-[10px] text-emerald-600">Google 試算表 → 手機</span>
+          </button>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- 3 分鐘綁定教學與一鍵複製 GAS 腳本 -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="book-open" class="w-4 h-4 text-indigo-600"></i> 第一次設定：3 步驟綁定您的 Google 試算表
+            </h3>
+            <button onclick="copyGasScript()"
+              class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-[11px] font-bold flex items-center gap-1 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> 一鍵複製同步腳本
+            </button>
+          </div>
+          <ol class="text-[11px] text-slate-600 space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200 list-decimal list-inside leading-relaxed">
+            <li>在 Google 雲端硬碟新增一份空白的 <strong>Google 試算表</strong>（可命名為「鳳山所訂單雲端備份」）。</li>
+            <li>點上方選單 <strong>「擴充功能 → Apps Script」</strong>，清空原本內容，點右上角按鈕複製下方腳本並貼上存檔。</li>
+            <li>點右上角 <strong>「部署 → 新增部署作業」</strong>，類型選「網頁應用程式」，執行身分選「我」，誰可以存取選 <strong>「所有人」</strong>，部署後複製網址貼到上方即可！</li>
+          </ol>
+          <textarea id="gasScriptPreview" readonly rows="5"
+            class="w-full p-2.5 bg-slate-900 text-emerald-300 rounded-xl text-[10px] font-mono outline-none resize-none"></textarea>
+          <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+            <strong>💡 Excel 共用小技巧：</strong>同步完成後，Google 試算表內會自動產生「一月 ～ 十二月」24 欄完整表格！同事直接開 Google 試算表就能查，或按「檔案 → 下載 → Microsoft Excel (.xlsx)」無差別共用。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toastContainer" class="fixed top-16 left-1/2 -translate-x-1/2 z-[70] pointer-events-none flex flex-col gap-2 w-[90%] max-w-sm items-center"></div>
+
+  <!-- ==================== JavaScript 核心邏輯 ==================== -->
+  <script>
+    // ==========================================
+    // 1. 鳳山所 1:1 常數與欄位定義
+    // ==========================================
+    const STORAGE_KEYS = {
+      DATA: 'fengshan_115_orders_v1',
+      MULTI_DATA: 'fengshan_multiyear_orders_v2',
+      ACTIVE_YEAR: 'fengshan_active_year_v2',
+      SETTINGS: 'fengshan_115_settings_v1',
+      CLOUD: 'fengshan_cloud_config_v1'
+    };
+
+    const DEFAULT_ROC_YEAR = 115;
+    const MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+
+    // 1:1 對應原檔 A ~ X 欄表頭
+    const HEADERS_24 = [
+      '業代', '註', '狀態', '車型', '車色', '車主', '企編', '訂單', '車身', '車牌',
+      '保險', '保險金額', '購買方式', '貸款公司', 'APP安裝', '保證書', '購別', '來源',
+      '備註', '日期', '交期', '訂金', '入款方式', '是否代匯'
+    ];
+
+    const DEFAULT_SETTINGS = {
+      adminPassword: '8888',
+      salesReps: ['陳媺媐', '蔡威德', '黃振瑞', '陳冠伶', '黃煒森'],
+      carModels: ['Jimny', 'Swift', 'Carry', 'SC2', 'SC4', '4WD', '2WD', 'SC4nobsm', 'SC2nobsm', 'Ignis', 'Vitara'],
+      insuranceCompanies: ['富邦產險', '國泰產險', '新安東京', '明台產險', '和泰產險', '乙式', '丙式', '第三人', '強制', '自理'],
+      loanBanks: ['台新', '中租', '和潤', '裕融', '匯豐', '聯邦', '遠東']
+    };
+
+    function createEmptyYearData() {
+      const data = {};
+      MONTHS.forEach((_, idx) => { data[idx] = []; });
+      return data;
+    }
+
+    // 依據鳳山所藍圖建置真實風格範例資料
+    function buildSampleData() {
+      const data = createEmptyYearData();
+      // 一月
+      data[0] = [
+        { uid: 's101', salesRep: '陳媺媐', noteFlag: '問題', status: '新車殘單', model: 'Jimny', color: '灰', owner: '詹宗華', corpCode: 'K2611-14168', orderNo: '1140397', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '介紹', notes: '2026領牌', orderDate: '2025-09-29', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
+        { uid: 's102', salesRep: '蔡威德', noteFlag: '可', status: '已領牌', model: 'Jimny', color: '米', owner: '鄭兆智', corpCode: 'K2611-14232', orderNo: '1140718', vin: '227154', plate: 'CAU-6362', insurance: '富邦產險', insuranceAmt: 24500, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '已繳', buyType: '他牌', source: '來店', notes: '', orderDate: '2025-12-13', deliveryDate: '2026-01-19', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' },
+        { uid: 's103', salesRep: '黃振瑞', noteFlag: '可', status: '已領牌', model: 'Swift', color: '黃灰', owner: '劉鳳儀', corpCode: 'K2611-14246', orderNo: '1140779', vin: '105719', plate: 'CAU-8257', insurance: '國泰產險', insuranceAmt: 18900, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '來店', notes: '', orderDate: '2025-12-28', deliveryDate: '2026-01-12', deposit: 15000, depositMethod: '刷卡', proxyRemit: '' },
+        { uid: 's104', salesRep: '陳冠伶', noteFlag: '可', status: '新車殘單', model: 'Swift', color: '銀', owner: '簡凰如', corpCode: 'K2611-15005', orderNo: '1140785', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '來店', notes: '', orderDate: '2025-12-29', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
+        { uid: 's105', salesRep: '蔡威德', noteFlag: '領牌車', status: '領牌車', model: 'Carry', color: '白', owner: '大發五金行', corpCode: 'K2611-15008', orderNo: '1140788', vin: '271009', plate: 'CAU-9910', insurance: '第三人', insuranceAmt: 8200, payMethod: '現金', loanComp: '', appInstalled: '已安裝', warranty: '已繳', buyType: '本牌', source: '介紹', notes: '領牌業績車', orderDate: '2026-01-15', deliveryDate: '2026-01-24', deposit: 20000, depositMethod: '匯款', proxyRemit: '否' }
+      ];
+      // 二月
+      data[1] = [
+        { uid: 's201', salesRep: '陳冠伶', noteFlag: '可', status: '已領牌', model: 'Swift', color: '銀', owner: '簡凰如', corpCode: 'K2611-15005', orderNo: '1140785', vin: '105815', plate: 'CCD-2219', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '首購', source: '來店', notes: '', orderDate: '2025-12-29', deliveryDate: '2026-02-06', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
+        { uid: 's202', salesRep: '陳媺媐', noteFlag: '可', status: '已領牌', model: 'Swift', color: '黃灰', owner: '雅丞貿易', corpCode: 'K2611-15009', orderNo: '1140790', vin: '105807', plate: 'CCE-5022', insurance: '富邦產險', insuranceAmt: 42621, payMethod: '分期', loanComp: '台新', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '介紹', notes: '', orderDate: '2026-01-11', deliveryDate: '2026-02-05', deposit: 10000, depositMethod: '現金', proxyRemit: '是' },
+        { uid: 's203', salesRep: '陳媺媐', noteFlag: '可', status: '已領牌', model: 'Swift', color: '銀', owner: '張馨云', corpCode: 'K2611-15015', orderNo: '1140782', vin: '106091', plate: 'CCE-5025', insurance: '強制', insuranceAmt: 40000, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '已繳', buyType: '本牌', source: '介紹', notes: '', orderDate: '2026-01-21', deliveryDate: '2026-02-05', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' }
+      ];
+      // 三月
+      data[2] = [
+        { uid: 's301', salesRep: '陳媺媐', noteFlag: '退', status: '退購', model: 'Jimny', color: '灰', owner: '詹宗華', corpCode: 'K2611-14168', orderNo: '1140397', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '介紹', notes: '2026領牌', orderDate: '2025-09-29', deliveryDate: '2026-03-30', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
+        { uid: 's302', salesRep: '黃振瑞', noteFlag: '可', status: '已領牌', model: 'Swift', color: '白', owner: '羅秀麗', corpCode: 'K2611-15036', orderNo: '1140793', vin: '106304', plate: 'CCE-8291', insurance: '乙式', insuranceAmt: 36000, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '本牌', source: '續購', notes: '', orderDate: '2026-02-23', deliveryDate: '2026-03-20', deposit: 10000, depositMethod: '刷卡', proxyRemit: '' }
+      ];
+      // 四月
+      data[3] = [
+        { uid: 's401', salesRep: '陳媺媐', noteFlag: '問題', status: '新車殘單', model: 'Carry', color: '白', owner: '陳文山', corpCode: 'K2611-15016', orderNo: '1140828', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '分期', loanComp: '中租', appInstalled: '', warranty: '', buyType: '首購', source: '來店', notes: '待補財力證明', orderDate: '2026-01-24', deliveryDate: '', deposit: 0, depositMethod: '全貸', proxyRemit: '' },
+        { uid: 's402', salesRep: '蔡威德', noteFlag: '退', status: '退購', model: 'Jimny', color: '灰', owner: '蔡威德(退)', corpCode: 'K2611-15047', orderNo: '1140965', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '他牌', source: '來店', notes: '', orderDate: '2026-03-13', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '否' },
+        { uid: 's403', salesRep: '黃振瑞', noteFlag: '待配車', status: '新車殘單', model: 'SC2', color: '灰', owner: '林美伶', corpCode: 'K2611-15048', orderNo: '1140834', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '他牌', source: '網路', notes: '', orderDate: '2026-03-14', deliveryDate: '', deposit: 10000, depositMethod: '刷卡', proxyRemit: '' },
+        { uid: 's404', salesRep: '陳冠伶', noteFlag: '可', status: '已領牌', model: 'Carry', color: '銀', owner: '長景水產', corpCode: 'K2611-15056', orderNo: '1140969', vin: '272422', plate: 'CEE-0381', insurance: '第三人', insuranceAmt: 12800, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '介紹', notes: '', orderDate: '2026-03-24', deliveryDate: '2026-04-17', deposit: 10000, depositMethod: '現金', proxyRemit: '否' },
+        { uid: 's405', salesRep: '黃煒森', noteFlag: '可', status: '訂單', model: 'Swift', color: '藍黑', owner: '王明德', corpCode: 'K2611-15071', orderNo: '1141002', vin: '106511', plate: '', insurance: '富邦產險', insuranceAmt: 26500, payMethod: '分期', loanComp: '和潤', appInstalled: '未安裝', warranty: '未繳', buyType: '首購', source: '來店', notes: '已配車待領牌', orderDate: '2026-04-08', deliveryDate: '2026-04-28', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' },
+        { uid: 's406', salesRep: '黃振瑞', noteFlag: '領牌車', status: '領牌車', model: 'Jimny', color: '白', owner: '鳳山領牌車#1', corpCode: 'K2611-15088', orderNo: '1141020', vin: '229801', plate: 'CEE-7712', insurance: '強制', insuranceAmt: 3200, payMethod: '現金', loanComp: '', appInstalled: '已安裝', warranty: '已繳', buyType: '本牌', source: '來店', notes: '公司領牌車', orderDate: '2026-04-12', deliveryDate: '2026-04-20', deposit: 10000, depositMethod: '匯款', proxyRemit: '否' }
+      ];
+      return data;
+    }
+
+    // ==========================================
+    // 2. 全域狀態變數
+    // ==========================================
+    let yearlyData = {};
+    let currentRocYear = DEFAULT_ROC_YEAR;
+    let monthlyData = {};
+    let settings = {};
+    let cloudConfig = { url: '', autoSync: false, lastSync: '' };
+
+    let currentMainTab = 'orders';
+    let currentMonthIdx = 3; // 預設顯示四月
+    let viewMode = 'card';   // 'card' | 'table'
+    let activeStatFilter = null;     // null | 'canPlate' | 'plated' | 'waitAlloc' | 'allocated' | 'cancelled' | 'issue'
+    let activeCategoryFilter = null; // null | 'new' | 'plateCar'
+    let showModelBreakdown = true;
+    let warrantyFilterMode = 'pending';
+    let pendingConfirmCallback = null;
+    let autoSyncTimer = null;
+
+    // ==========================================
+    // 3. 工具函式 & 安全圖示刷新
+    // ==========================================
+    function refreshIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (e) {
+        // 忽略圖示庫載入延遲
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatMoney(num) {
+      const n = Number(num) || 0;
+      return n.toLocaleString('zh-TW');
+    }
+
+    function generateUid() {
+      return 'o_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function getWesternYear() {
+      return Number(currentRocYear) + 1911;
+    }
+
+    function parseDateSafe(str) {
+      if (!str) return null;
+      const s = String(str).trim();
+      if (!s) return null;
+      // YYYY-MM-DD
+      const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (iso) {
+        return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+      }
+      // MM/DD/YY (e.g. 1/24/26)
+      const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+      if (us) {
+        let y = Number(us[3]);
+        if (y < 100) y += 2000;
+        return new Date(y, Number(us[1]) - 1, Number(us[2]));
+      }
+      // M月D日
+      const zh = s.match(/^(\d{1,2})月(\d{1,2})日$/);
+      if (zh) {
+        return new Date(getWesternYear(), Number(zh[1]) - 1, Number(zh[2]));
+      }
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function toIsoDateStr(val, fallbackYear) {
+      if (val === null || val === undefined || val === '') return '';
+      if (typeof val === 'number' && val > 20000 && val < 80000) {
+        // Excel serial date
+        const epoch = new Date(Date.UTC(1899, 11, 30));
+        const d = new Date(epoch.getTime() + val * 86400000);
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const zh = s.match(/^(\d{1,2})月(\d{1,2})日$/);
+      if (zh) {
+        const y = fallbackYear || getWesternYear();
+        return `${y}-${String(zh[1]).padStart(2, '0')}-${String(zh[2]).padStart(2, '0')}`;
+      }
+      const d = parseDateSafe(s);
+      if (!d) return s;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatShortDate(str) {
+      const d = parseDateSafe(str);
+      if (!d) return str || '-';
+      return `${d.getMonth() + 1}/${d.getDate()}`;
+    }
+
+    // 判斷是否屬於當月新收單 (復刻 Y4 公式)
+    function isOrderInMonth(order, monthIdx, westernYear) {
+      const d = parseDateSafe(order.orderDate);
+      if (!d) return false;
+      return d.getFullYear() === westernYear && d.getMonth() === monthIdx;
+    }
+
+    // 判斷新車 vs 領牌車
+    function isPlateCar(o) {
+      return o.status === '領牌車' || o.noteFlag === '領牌車';
+    }
+
+    // 6 大核心狀態指標分類判斷
+    function isCancelled(o) {
+      return o.status === '退購' || o.noteFlag === '退';
+    }
+    function isPlated(o) {
+      return !isCancelled(o) && (o.status === '已領牌' || o.status === '領牌車');
+    }
+    function isCanPlate(o) {
+      return !isCancelled(o) && !isPlated(o) && o.noteFlag === '可';
+    }
+    function isIssue(o) {
+      return !isCancelled(o) && (o.noteFlag === '問題' || o.noteFlag === '不可');
+    }
+    function isAllocated(o) {
+      return !isCancelled(o) && Boolean(o.vin && String(o.vin).trim() !== '');
+    }
+    function isWaitAlloc(o) {
+      return !isCancelled(o) && !isPlated(o) && (o.noteFlag === '待配車' || !isAllocated(o));
+    }
+
+    function matchStatFilter(o, statKey) {
+      if (!statKey) return true;
+      switch (statKey) {
+        case 'canPlate': return isCanPlate(o);
+        case 'plated': return isPlated(o);
+        case 'waitAlloc': return isWaitAlloc(o);
+        case 'allocated': return isAllocated(o);
+        case 'cancelled': return isCancelled(o);
+        case 'issue': return isIssue(o);
+        default: return true;
+      }
+    }
+
+    function computeSixStats(list) {
+      const s = { canPlate: 0, plated: 0, waitAlloc: 0, allocated: 0, allocatedUnplated: 0, cancelled: 0, issue: 0 };
+      list.forEach(o => {
+        if (isCanPlate(o)) s.canPlate++;
+        if (isPlated(o)) s.plated++;
+        if (isWaitAlloc(o)) s.waitAlloc++;
+        if (isAllocated(o)) {
+          s.allocated++;
+          if (!isPlated(o)) s.allocatedUnplated++;
+        }
+        if (isCancelled(o)) s.cancelled++;
+        if (isIssue(o)) s.issue++;
+      });
+      return s;
+    }
+
+    // ==========================================
+    // 4. 資料載入與儲存 (含多年度封存 & 雲端自動觸發)
+    // ==========================================
+    function loadAllData() {
+      // 載入設定
+      try {
+        const s = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        settings = s ? JSON.parse(s) : JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      } catch {
+        settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+      }
+      if (!Array.isArray(settings.salesReps) || !settings.salesReps.length) settings.salesReps = [...DEFAULT_SETTINGS.salesReps];
+      if (!Array.isArray(settings.carModels) || !settings.carModels.length) settings.carModels = [...DEFAULT_SETTINGS.carModels];
+      if (!Array.isArray(settings.insuranceCompanies)) settings.insuranceCompanies = [...DEFAULT_SETTINGS.insuranceCompanies];
+      if (!Array.isArray(settings.loanBanks)) settings.loanBanks = [...DEFAULT_SETTINGS.loanBanks];
+      if (!settings.adminPassword) settings.adminPassword = '8888';
+
+      // 載入雲端設定
+      try {
+        const c = localStorage.getItem(STORAGE_KEYS.CLOUD);
+        if (c) cloudConfig = { ...cloudConfig, ...JSON.parse(c) };
+      } catch {}
+
+      // 載入多年度資料
+      try {
+        const multiStr = localStorage.getItem(STORAGE_KEYS.MULTI_DATA);
+        if (multiStr) {
+          yearlyData = JSON.parse(multiStr);
+        } else {
+          // 嘗試升級舊版單一年度資料
+          const oldStr = localStorage.getItem(STORAGE_KEYS.DATA);
+          yearlyData = {};
+          yearlyData[DEFAULT_ROC_YEAR] = oldStr ? JSON.parse(oldStr) : buildSampleData();
+        }
+        const savedYear = localStorage.getItem(STORAGE_KEYS.ACTIVE_YEAR);
+        if (savedYear && yearlyData[savedYear]) {
+          currentRocYear = Number(savedYear);
+        } else {
+          const years = Object.keys(yearlyData).map(Number).sort((a, b) => b - a);
+          currentRocYear = years.length ? years[0] : DEFAULT_ROC_YEAR;
+        }
+      } catch {
+        yearlyData = {};
+        yearlyData[DEFAULT_ROC_YEAR] = buildSampleData();
+        currentRocYear = DEFAULT_ROC_YEAR;
+      }
+
+      if (!yearlyData[currentRocYear]) {
+        yearlyData[currentRocYear] = createEmptyYearData();
+      }
+      MONTHS.forEach((_, idx) => {
+        if (!Array.isArray(yearlyData[currentRocYear][idx])) {
+          yearlyData[currentRocYear][idx] = [];
+        }
+      });
+      monthlyData = yearlyData[currentRocYear];
+    }
+
+    function saveData(skipCloudAuto = false) {
+      yearlyData[currentRocYear] = monthlyData;
+      try {
+        localStorage.setItem(STORAGE_KEYS.MULTI_DATA, JSON.stringify(yearlyData));
+        localStorage.setItem(STORAGE_KEYS.ACTIVE_YEAR, String(currentRocYear));
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      } catch (e) {
+        console.warn('localStorage 儲存受限:', e);
+      }
+
+      if (!skipCloudAuto && cloudConfig.url && cloudConfig.autoSync) {
+        clearTimeout(autoSyncTimer);
+        autoSyncTimer = setTimeout(() => {
+          syncPushToCloud(true);
+        }, 1200);
+      }
+    }
+
+    // ==========================================
+    // 5. 年度切換 & 開立新年度
+    // ==========================================
+    function renderYearSelector() {
+      const sel = document.getElementById('yearSelector');
+      const years = Object.keys(yearlyData).map(Number).sort((a, b) => b - a);
+      sel.innerHTML = years.map(y =>
+        `<option value="${y}" ${y === currentRocYear ? 'selected' : ''}>${y}年度</option>`
+      ).join('') + `<option value="__NEW__">＋ 開立新年度...</option>`;
+    }
+
+    function handleYearChange(val) {
+      if (val === '__NEW__') {
+        renderYearSelector(); // 先恢復顯示原年度
+        openNewYearModal();
+        return;
+      }
+      const yr = Number(val);
+      if (!yearlyData[yr]) return;
+      currentRocYear = yr;
+      monthlyData = yearlyData[currentRocYear];
+      MONTHS.forEach((_, i) => { if (!Array.isArray(monthlyData[i])) monthlyData[i] = []; });
+      saveData(true);
+      activeStatFilter = null;
+      activeCategoryFilter = null;
+      renderMonthBar();
+      populateOrderFilters();
+      renderCurrentTab();
+      showToast(`已切換至 ${currentRocYear} 年度資料表`, 'info');
+    }
+
+    function openNewYearModal() {
+      const years = Object.keys(yearlyData).map(Number);
+      const maxYear = years.length ? Math.max(...years) : DEFAULT_ROC_YEAR;
+      document.getElementById('inputNewRocYear').value = maxYear + 1;
+      document.getElementById('carryOverDecLabel').textContent =
+        `同時將 ${maxYear} 年度十二月尚未領牌的「新車殘單 / 訂單」自動結轉至新年度一月`;
+      document.getElementById('newYearModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeNewYearModal() {
+      document.getElementById('newYearModal').classList.add('hidden');
+    }
+
+    function createNewYear(e) {
+      e.preventDefault();
+      const newYr = Number(document.getElementById('inputNewRocYear').value);
+      if (!newYr || newYr < 100 || newYr > 200) {
+        showToast('請輸入有效的民國年度', 'error');
+        return;
+      }
+      if (yearlyData[newYr]) {
+        showToast(`${newYr} 年度已經存在，直接為您切換過去`, 'info');
+        closeNewYearModal();
+        handleYearChange(newYr);
+        return;
+      }
+      const prevYear = newYr - 1;
+      const newData = createEmptyYearData();
+      let carried = 0;
+
+      if (document.getElementById('chkCarryOverDec').checked && yearlyData[prevYear] && Array.isArray(yearlyData[prevYear][11])) {
+        const decOrders = yearlyData[prevYear][11];
+        decOrders.forEach(o => {
+          if (!isPlated(o) && !isCancelled(o)) {
+            newData[0].push({ ...o, uid: generateUid(), status: '新車殘單' });
+            carried++;
+          }
+        });
+      }
+
+      yearlyData[newYr] = newData;
+      currentRocYear = newYr;
+      monthlyData = yearlyData[newYr];
+      currentMonthIdx = 0;
+      saveData();
+      closeNewYearModal();
+      renderYearSelector();
+      renderMonthBar();
+      populateOrderFilters();
+      renderCurrentTab();
+      showToast(`已開立 ${newYr} 年度${carried ? `，並結轉 ${carried} 筆十二月殘單至一月` : ''}`, 'success');
+    }
+
+    // ==========================================
+    // 6. 分頁與月份導覽控制
+    // ==========================================
+    function switchMainTab(tab) {
+      currentMainTab = tab;
+      ['orders', 'cycle', 'warranty', 'summary'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const view = document.getElementById(`view-${t}`);
+        if (t === tab) {
+          btn.className = 'main-tab flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold border-b-2 border-blue-400 text-white whitespace-nowrap transition';
+          view.classList.remove('hidden');
+        } else {
+          btn.className = 'main-tab flex items-center gap-1.5 px-3 py-2.5 text-xs font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap transition';
+          view.classList.add('hidden');
+        }
+      });
+
+      const showMonthBar = (tab === 'orders' || tab === 'cycle');
+      document.getElementById('monthBarWrapper').classList.toggle('hidden', !showMonthBar);
+      document.getElementById('btnToggleView').classList.toggle('hidden', tab !== 'orders');
+      document.getElementById('fabAddOrder').classList.toggle('hidden', tab !== 'orders');
+
+      updateContainerWidth();
+      renderCurrentTab();
+    }
+
+    function updateContainerWidth() {
+      const main = document.getElementById('mainContainer');
+      if ((currentMainTab === 'orders' && viewMode === 'table') || currentMainTab === 'cycle' || currentMainTab === 'summary') {
+        main.classList.remove('max-w-3xl');
+        main.classList.add('max-w-7xl');
+      } else {
+        main.classList.remove('max-w-7xl');
+        main.classList.add('max-w-3xl');
+      }
+    }
+
+    function toggleViewMode() {
+      viewMode = viewMode === 'card' ? 'table' : 'card';
+      document.getElementById('textViewMode').textContent = viewMode === 'card' ? '表格檢視' : '卡片檢視';
+      document.getElementById('iconViewMode').setAttribute('data-lucide', viewMode === 'card' ? 'table-2' : 'layout-grid');
+      updateContainerWidth();
+      renderOrdersTab();
+      refreshIcons();
+    }
+
+    function renderMonthBar() {
+      const bar = document.getElementById('monthSelectorBar');
+      bar.innerHTML = MONTHS.map((m, idx) => {
+        const count = (monthlyData[idx] || []).length;
+        const active = idx === currentMonthIdx;
+        return `
+          <button onclick="selectMonth(${idx})"
+            class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
+              active
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }">
+            <span>${m}</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[10px] ${active ? 'bg-blue-500 text-white' : 'bg-white text-slate-500'}">${count}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectMonth(idx) {
+      currentMonthIdx = idx;
+      activeStatFilter = null;
+      activeCategoryFilter = null;
+      renderMonthBar();
+      populateOrderFilters();
+      renderCurrentTab();
+    }
+
+    function renderCurrentTab() {
+      if (currentMainTab === 'orders') renderOrdersTab();
+      else if (currentMainTab === 'cycle') renderCycleView();
+      else if (currentMainTab === 'warranty') renderWarrantyView();
+      else if (currentMainTab === 'summary') renderSummaryView();
+      refreshIcons();
+    }
+
+    // ==========================================
+    // 7. TAB 1: 月份訂單表 (6大指標 + 新車/領牌車各車型統計 + 列表)
+    // ==========================================
+    function populateOrderFilters() {
+      const list = monthlyData[currentMonthIdx] || [];
+      const curSales = document.getElementById('filterSales').value;
+      const curModel = document.getElementById('filterModel').value;
+      const curStatus = document.getElementById('filterStatus').value;
+      const curNote = document.getElementById('filterNoteFlag').value;
+
+      const salesSet = new Set(settings.salesReps);
+      const modelSet = new Set(settings.carModels);
+      list.forEach(o => {
+        if (o.salesRep) salesSet.add(o.salesRep);
+        if (o.model) modelSet.add(o.model);
+      });
+
+      document.getElementById('filterSales').innerHTML =
+        `<option value="">全部業代</option>` +
+        Array.from(salesSet).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+
+      document.getElementById('filterModel').innerHTML =
+        `<option value="">全部車型</option>` +
+        Array.from(modelSet).map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+
+      document.getElementById('filterStatus').innerHTML = `
+        <option value="">全部狀態</option>
+        <option value="訂單">訂單</option>
+        <option value="新車殘單">新車殘單</option>
+        <option value="已領牌">已領牌</option>
+        <option value="領牌車">領牌車</option>
+        <option value="退購">退購</option>
+      `;
+
+      document.getElementById('filterNoteFlag').innerHTML = `
+        <option value="">全部註記</option>
+        <option value="可">可</option>
+        <option value="待配車">待配車</option>
+        <option value="問題">問題</option>
+        <option value="不可">不可</option>
+        <option value="領牌車">領牌車</option>
+        <option value="退">退</option>
+      `;
+
+      if (curSales) document.getElementById('filterSales').value = curSales;
+      if (curModel) document.getElementById('filterModel').value = curModel;
+      if (curStatus) document.getElementById('filterStatus').value = curStatus;
+      if (curNote) document.getElementById('filterNoteFlag').value = curNote;
+    }
+
+    function toggleModelBreakdown() {
+      showModelBreakdown = !showModelBreakdown;
+      document.getElementById('modelBreakdownWrapper').classList.toggle('hidden', !showModelBreakdown);
+      document.getElementById('textToggleBreakdown').textContent = showModelBreakdown ? '收合車型明細' : '展開車型明細';
+      document.getElementById('iconToggleBreakdown').setAttribute('data-lucide', showModelBreakdown ? 'chevron-up' : 'chevron-down');
+      refreshIcons();
+    }
+
+    function toggleStatFilter(key) {
+      activeStatFilter = (activeStatFilter === key) ? null : key;
+      renderOrdersTab();
+    }
+
+    function filterByBreakdown(category, model, statKey) {
+      activeCategoryFilter = category || null;
+      document.getElementById('filterModel').value = model || '';
+      activeStatFilter = statKey || null;
+      renderOrdersTab();
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderOrdersTab();
+    }
+
+    function resetAllFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('filterSales').value = '';
+      document.getElementById('filterModel').value = '';
+      document.getElementById('filterStatus').value = '';
+      document.getElementById('filterNoteFlag').value = '';
+      activeStatFilter = null;
+      activeCategoryFilter = null;
+      renderOrdersTab();
+    }
+
+    function renderOrdersTab() {
+      const monthOrders = monthlyData[currentMonthIdx] || [];
+      const searchQ = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const fSales = document.getElementById('filterSales').value;
+      const fModel = document.getElementById('filterModel').value;
+      const fStatus = document.getElementById('filterStatus').value;
+      const fNote = document.getElementById('filterNoteFlag').value;
+
+      document.getElementById('btnClearSearch').classList.toggle('hidden', !searchQ);
+
+      // 連動業代/車型計算 6 大統計
+      const scopedForTopStats = monthOrders.filter(o => {
+        if (fSales && o.salesRep !== fSales) return false;
+        if (fModel && o.model !== fModel) return false;
+        return true;
+      });
+
+      const stats6 = computeSixStats(scopedForTopStats);
+      const scopeLabel = [fSales, fModel].filter(Boolean).join(' · ');
+      document.getElementById('statusStatsTitle').textContent =
+        `${currentRocYear}年 ${MONTHS[currentMonthIdx]} 領牌與配車統計${scopeLabel ? ` (${scopeLabel})` : ''}`;
+
+      const statCards = [
+        { key: 'canPlate', label: '可領牌', val: stats6.canPlate, sub: '註=可/未領', bg: 'bg-cyan-50', border: 'border-cyan-200', text: 'text-cyan-800', ring: 'ring-cyan-500' },
+        { key: 'plated', label: '已領牌', val: stats6.plated, sub: '含領牌車', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-800', ring: 'ring-emerald-500' },
+        { key: 'waitAlloc', label: '待配車', val: stats6.waitAlloc, sub: '無車身/待配', bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-800', ring: 'ring-amber-500' },
+        { key: 'allocated', label: '已配車', val: stats6.allocated, sub: `未領 ${stats6.allocatedUnplated}`, bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-800', ring: 'ring-blue-500' },
+        { key: 'issue', label: '有問題', val: stats6.issue, sub: '問題 / 不可', bg: 'bg-rose-50', border: 'border-rose-200', text: 'text-rose-800', ring: 'ring-rose-500' },
+        { key: 'cancelled', label: '退訂', val: stats6.cancelled, sub: '退購 / 註=退', bg: 'bg-slate-100', border: 'border-slate-300', text: 'text-slate-700', ring: 'ring-slate-500' }
+      ];
+
+      document.getElementById('statusStatsGrid').innerHTML = statCards.map(c => {
+        const isActive = activeStatFilter === c.key;
+        return `
+          <button onclick="toggleStatFilter('${c.key}')"
+            class="text-left p-2.5 rounded-xl border transition active:scale-95 ${c.bg} ${c.border} ${
+              isActive ? `ring-2 ${c.ring} shadow-sm` : 'hover:brightness-95'
+            }">
+            <div class="text-[11px] font-bold ${c.text} flex items-center justify-between">
+              <span>${c.label}</span>
+              ${isActive ? '<span class="w-1.5 h-1.5 rounded-full bg-current"></span>' : ''}
+            </div>
+            <div class="text-xl font-extrabold ${c.text} leading-tight mt-0.5 font-mono">${c.val}</div>
+            <div class="text-[10px] text-slate-500 truncate mt-0.5">${c.sub}</div>
+          </button>
+        `;
+      }).join('');
+
+      // 各車型統計表（新車 vs 領牌車分開計算 + 總計）
+      const scopedBySales = monthOrders.filter(o => !fSales || o.salesRep === fSales);
+      renderModelBreakdownTable(scopedBySales);
+
+      // 輔助 KPI (Y4 當月新收 / Y6 保險總額 / 待追保證書)
+      const wYear = getWesternYear();
+      const newOrdersThisMonth = monthOrders.filter(o => isOrderInMonth(o, currentMonthIdx, wYear)).length;
+      const totalInsurance = monthOrders.reduce((acc, o) => acc + (Number(o.insuranceAmt) || 0), 0);
+      const pendingWarranty = monthOrders.filter(o => isPlated(o) && o.warranty === '未繳').length;
+      const pendingApp = monthOrders.filter(o => isPlated(o) && o.appInstalled === '未安裝').length;
+
+      document.getElementById('kpiContainer').innerHTML = `
+        <div class="shrink-0 snap-start bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="calendar-check" class="w-4 h-4"></i></div>
+          <div>
+            <div class="text-[10px] text-slate-400 font-medium">當月新收單 (Y4)</div>
+            <div class="text-sm font-extrabold text-slate-800 font-mono">${newOrdersThisMonth} <span class="text-[10px] font-normal text-slate-400">台</span></div>
+          </div>
+        </div>
+        <div class="shrink-0 snap-start bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="shield" class="w-4 h-4"></i></div>
+          <div>
+            <div class="text-[10px] text-slate-400 font-medium">當月保險總額 (Y6)</div>
+            <div class="text-sm font-extrabold text-emerald-700 font-mono">$${formatMoney(totalInsurance)}</div>
+          </div>
+        </div>
+        <div class="shrink-0 snap-start bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="file-warning" class="w-4 h-4"></i></div>
+          <div>
+            <div class="text-[10px] text-slate-400 font-medium">本月未繳保書 / 未裝APP</div>
+            <div class="text-sm font-extrabold text-amber-700 font-mono">${pendingWarranty} / ${pendingApp}</div>
+          </div>
+        </div>
+      `;
+
+      // 車型透視快篩條 (復刻 Z~AD 欄 FILTER)
+      const pivotBar = document.getElementById('modelPivotBar');
+      if (fModel) {
+        const mList = monthOrders.filter(o => o.model === fModel);
+        const mStats = computeSixStats(mList);
+        pivotBar.classList.remove('hidden');
+        pivotBar.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-indigo-900">車型透視【${escapeHtml(fModel)}】共 ${mList.length} 筆：</span>
+            <div class="flex flex-wrap gap-2 text-[11px] font-bold">
+              <span class="text-cyan-700">可領 ${mStats.canPlate}</span>
+              <span class="text-emerald-700">已領 ${mStats.plated}</span>
+              <span class="text-amber-700">待配 ${mStats.waitAlloc}</span>
+              <span class="text-rose-700">問題 ${mStats.issue}</span>
+              <span class="text-slate-500">退訂 ${mStats.cancelled}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        pivotBar.classList.add('hidden');
+      }
+
+      // 類別篩選標籤
+      const catBadge = document.getElementById('activeCategoryBadge');
+      if (activeCategoryFilter) {
+        catBadge.classList.remove('hidden');
+        catBadge.textContent = activeCategoryFilter === 'new' ? '目前僅顯示：新車' : '目前僅顯示：領牌車';
+      } else {
+        catBadge.classList.add('hidden');
+      }
+
+      // 執行全部篩選條件
+      const filtered = monthOrders.filter(o => {
+        if (fSales && o.salesRep !== fSales) return false;
+        if (fModel && o.model !== fModel) return false;
+        if (fStatus && o.status !== fStatus) return false;
+        if (fNote && o.noteFlag !== fNote) return false;
+        if (activeCategoryFilter === 'new' && isPlateCar(o)) return false;
+        if (activeCategoryFilter === 'plateCar' && !isPlateCar(o)) return false;
+        if (!matchStatFilter(o, activeStatFilter)) return false;
+        if (searchQ) {
+          const hay = [o.owner, o.salesRep, o.model, o.color, o.corpCode, o.orderNo, o.vin, o.plate, o.insurance, o.loanComp, o.notes].join(' ').toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        return true;
+      });
+
+      const hasAnyFilter = Boolean(searchQ || fSales || fModel || fStatus || fNote || activeStatFilter || activeCategoryFilter);
+      document.getElementById('btnResetFilters').classList.toggle('hidden', !hasAnyFilter);
+      document.getElementById('resultCountText').textContent = `顯示 ${filtered.length} / 本月共 ${monthOrders.length} 筆訂單`;
+
+      const cardBox = document.getElementById('cardViewContainer');
+      const tableBox = document.getElementById('tableViewContainer');
+      const emptyBox = document.getElementById('emptyState');
+
+      if (filtered.length === 0) {
+        cardBox.innerHTML = '';
+        cardBox.classList.add('hidden');
+        tableBox.classList.add('hidden');
+        emptyBox.classList.remove('hidden');
+      } else {
+        emptyBox.classList.add('hidden');
+        if (viewMode === 'card') {
+          cardBox.classList.remove('hidden');
+          tableBox.classList.add('hidden');
+          renderOrderCards(filtered);
+        } else {
+          cardBox.classList.add('hidden');
+          tableBox.classList.remove('hidden');
+          renderOrderTable(filtered);
+        }
+      }
+      refreshIcons();
+    }
+
+    function renderModelBreakdownTable(list) {
+      const tbody = document.getElementById('modelBreakdownBody');
+      const newCars = list.filter(o => !isPlateCar(o));
+      const plateCars = list.filter(o => isPlateCar(o));
+
+      const groupByModel = (arr) => {
+        const map = {};
+        arr.forEach(o => {
+          const m = o.model || '(未填車型)';
+          if (!map[m]) map[m] = [];
+          map[m].push(o);
+        });
+        return Object.keys(map).sort().map(m => ({ model: m, stats: computeSixStats(map[m]) }));
+      };
+
+      const renderRow = (label, stats, category, model, rowClass = 'bg-white hover:bg-slate-50', labelClass = 'font-bold text-slate-700') => {
+        const cellBtn = (val, statKey, colorCls) => {
+          const mArg = model ? `'${escapeHtml(model)}'` : 'null';
+          const cArg = category ? `'${category}'` : 'null';
+          return `<td class="px-2 py-1.5 text-center font-mono">
+            <button onclick="filterByBreakdown(${cArg}, ${mArg}, '${statKey}')"
+              class="w-full py-0.5 rounded hover:bg-slate-200/70 transition ${val > 0 ? `font-bold ${colorCls}` : 'text-slate-300'}">${val}</button>
+          </td>`;
+        };
+        const mArg = model ? `'${escapeHtml(model)}'` : 'null';
+        const cArg = category ? `'${category}'` : 'null';
+        return `
+          <tr class="${rowClass}">
+            <td class="px-2.5 py-1.5 sticky left-0 z-10 border-r border-slate-200 bg-inherit">
+              <button onclick="filterByBreakdown(${cArg}, ${mArg}, null)" class="${labelClass} hover:underline text-left">${escapeHtml(label)}</button>
+            </td>
+            ${cellBtn(stats.canPlate, 'canPlate', 'text-cyan-700')}
+            ${cellBtn(stats.plated, 'plated', 'text-emerald-700')}
+            ${cellBtn(stats.waitAlloc, 'waitAlloc', 'text-amber-700')}
+            ${cellBtn(stats.allocated, 'allocated', 'text-blue-700')}
+            ${cellBtn(stats.issue, 'issue', 'text-rose-700')}
+            ${cellBtn(stats.cancelled, 'cancelled', 'text-slate-600')}
+          </tr>
+        `;
+      };
+
+      let html = '';
+      // 新車區塊
+      const newRows = groupByModel(newCars);
+      html += `<tr class="bg-blue-50/70"><td colspan="7" class="px-2.5 py-1 text-[10px] font-extrabold text-blue-800 tracking-wider">【新車】各車型統計</td></tr>`;
+      if (newRows.length) {
+        newRows.forEach(r => { html += renderRow(r.model, r.stats, 'new', r.model); });
+      } else {
+        html += `<tr><td colspan="7" class="px-2.5 py-2 text-center text-slate-400">本月尚無新車訂單</td></tr>`;
+      }
+      html += renderRow('新車小計', computeSixStats(newCars), 'new', null, 'bg-blue-50/40 border-t border-blue-200', 'font-extrabold text-blue-900');
+
+      // 領牌車區塊
+      const plateRows = groupByModel(plateCars);
+      html += `<tr class="bg-purple-50/70"><td colspan="7" class="px-2.5 py-1 text-[10px] font-extrabold text-purple-800 tracking-wider">【領牌車】各車型統計</td></tr>`;
+      if (plateRows.length) {
+        plateRows.forEach(r => { html += renderRow(r.model, r.stats, 'plateCar', r.model); });
+      } else {
+        html += `<tr><td colspan="7" class="px-2.5 py-2 text-center text-slate-400">本月尚無領牌車</td></tr>`;
+      }
+      html += renderRow('領牌車小計', computeSixStats(plateCars), 'plateCar', null, 'bg-purple-50/40 border-t border-purple-200', 'font-extrabold text-purple-900');
+
+      // 總計
+      html += renderRow('總計 (新車+領牌車)', computeSixStats(list), null, null, 'bg-slate-800 text-white', 'font-extrabold text-amber-300');
+
+      tbody.innerHTML = html;
+    }
+
+    function getStatusBadgeClass(status) {
+      switch (status) {
+        case '已領牌': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        case '領牌車': return 'bg-purple-100 text-purple-800 border-purple-200';
+        case '新車殘單': return 'bg-amber-100 text-amber-800 border-amber-200';
+        case '退購': return 'bg-slate-200 text-slate-600 border-slate-300 line-through';
+        default: return 'bg-blue-100 text-blue-800 border-blue-200';
+      }
+    }
+
+    function getNoteFlagBadgeClass(flag) {
+      switch (flag) {
+        case '可': return 'bg-cyan-100 text-cyan-800';
+        case '待配車': return 'bg-amber-100 text-amber-800';
+        case '問題':
+        case '不可': return 'bg-rose-100 text-rose-800';
+        case '領牌車': return 'bg-purple-100 text-purple-800';
+        case '退': return 'bg-slate-200 text-slate-600';
+        default: return 'bg-slate-100 text-slate-500';
+      }
+    }
+
+    function renderOrderCards(list) {
+      const container = document.getElementById('cardViewContainer');
+      container.innerHTML = list.map(o => {
+        const statusCls = getStatusBadgeClass(o.status);
+        const flagCls = getNoteFlagBadgeClass(o.noteFlag);
+        return `
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-blue-300 transition space-y-2.5">
+            <!-- 卡片頂列 -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center flex-wrap gap-1.5">
+                  <span class="text-sm font-extrabold text-slate-900">${escapeHtml(o.owner || '(未填車主)')}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${statusCls}">${escapeHtml(o.status || '訂單')}</span>
+                  ${o.noteFlag ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${flagCls}">註:${escapeHtml(o.noteFlag)}</span>` : ''}
+                </div>
+                <div class="text-xs text-slate-600 mt-1 flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                  <span class="font-bold text-blue-700">${escapeHtml(o.model || '-')}</span>
+                  <span>${escapeHtml(o.color || '-')}</span>
+                  <span class="text-slate-300">|</span>
+                  <span>業代：<strong>${escapeHtml(o.salesRep || '-')}</strong></span>
+                </div>
+              </div>
+              <button onclick="openOrderModal('${o.uid}')"
+                class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-xs font-bold flex items-center gap-1 transition">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> 編輯
+              </button>
+            </div>
+
+            <!-- 單號 / 車身 / 車牌 / 保險貸款 -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-50 rounded-xl p-2 text-[11px]">
+              <div><span class="text-slate-400">企編/訂單：</span><span class="font-mono font-medium text-slate-700">${escapeHtml(o.corpCode || o.orderNo || '-')}</span></div>
+              <div><span class="text-slate-400">車身：</span><span class="font-mono font-bold ${o.vin ? 'text-blue-700' : 'text-amber-600'}">${escapeHtml(o.vin || '待配車')}</span></div>
+              <div><span class="text-slate-400">車牌：</span><span class="font-mono font-bold ${o.plate ? 'text-emerald-700' : 'text-slate-400'}">${escapeHtml(o.plate || '未領牌')}</span></div>
+              <div><span class="text-slate-400">付款：</span><span class="font-medium text-slate-700">${escapeHtml(o.payMethod || '-')}${o.loanComp ? ` (${escapeHtml(o.loanComp)})` : ''}</span></div>
+            </div>
+
+            <!-- 保險、日期與快捷按鈕 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+              <div class="flex flex-wrap items-center gap-1.5 text-slate-500">
+                ${o.insurance || o.insuranceAmt ? `<span class="px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 font-semibold">保:${escapeHtml(o.insurance || '有')} $${formatMoney(o.insuranceAmt)}</span>` : ''}
+                <span>收單 ${formatShortDate(o.orderDate)}</span>
+                ${o.deliveryDate ? `<span>· 交期 ${formatShortDate(o.deliveryDate)}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="quickToggleField('${o.uid}', 'warranty', '已繳', '未繳')"
+                  class="px-2 py-1 rounded-lg font-bold border transition ${o.warranty === '已繳' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">
+                  保書:${o.warranty || '未填'}
+                </button>
+                <button onclick="quickToggleField('${o.uid}', 'appInstalled', '已安裝', '未安裝')"
+                  class="px-2 py-1 rounded-lg font-bold border transition ${o.appInstalled === '已安裝' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">
+                  APP:${o.appInstalled || '未填'}
+                </button>
+              </div>
+            </div>
+
+            ${o.notes ? `<div class="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-100 rounded-lg px-2.5 py-1.5">備註：${escapeHtml(o.notes)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderOrderTable(list) {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = list.map(o => `
+        <tr onclick="openOrderModal('${o.uid}')" class="hover:bg-blue-50/50 cursor-pointer transition">
+          <td class="px-2.5 py-2 font-bold text-slate-800 sticky left-0 bg-white border-r border-slate-100">${escapeHtml(o.salesRep)}</td>
+          <td class="px-2.5 py-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${getNoteFlagBadgeClass(o.noteFlag)}">${escapeHtml(o.noteFlag)}</span></td>
+          <td class="px-2.5 py-2"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
+          <td class="px-2.5 py-2 font-bold text-blue-700">${escapeHtml(o.model)}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.color)}</td>
+          <td class="px-2.5 py-2 font-bold text-slate-900">${escapeHtml(o.owner)}</td>
+          <td class="px-2.5 py-2 font-mono text-slate-600">${escapeHtml(o.corpCode)}</td>
+          <td class="px-2.5 py-2 font-mono text-slate-600">${escapeHtml(o.orderNo)}</td>
+          <td class="px-2.5 py-2 font-mono">${escapeHtml(o.vin)}</td>
+          <td class="px-2.5 py-2 font-mono font-bold text-emerald-700">${escapeHtml(o.plate)}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.insurance)}</td>
+          <td class="px-2.5 py-2 text-right font-mono">${o.insuranceAmt ? formatMoney(o.insuranceAmt) : ''}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.payMethod)}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.loanComp)}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.appInstalled)}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.warranty)}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.buyType)}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.source)}</td>
+          <td class="px-2.5 py-2 max-w-[180px] truncate">${escapeHtml(o.notes)}</td>
+          <td class="px-2.5 py-2 font-mono">${escapeHtml(o.orderDate)}</td>
+          <td class="px-2.5 py-2 font-mono">${escapeHtml(o.deliveryDate)}</td>
+          <td class="px-2.5 py-2 text-right font-mono">${o.deposit ? formatMoney(o.deposit) : ''}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.depositMethod)}</td>
+          <td class="px-2.5 py-2">${escapeHtml(o.proxyRemit)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function quickToggleField(uid, field, valA, valB, monthIdxOverride = null) {
+      const mIdx = monthIdxOverride !== null ? monthIdxOverride : currentMonthIdx;
+      const item = (monthlyData[mIdx] || []).find(o => o.uid === uid);
+      if (!item) return;
+      item[field] = item[field] === valA ? valB : valA;
+      saveData();
+      renderCurrentTab();
+      showToast(`已更新 ${item.owner}：${item[field]}`, 'success');
+    }
+
+    // ==========================================
+    // 8. TAB 2: 業代週期 / 補單追蹤 (26日~25日)
+    // ==========================================
+    function renderCycleView() {
+      const mIdx = currentMonthIdx;
+      const wYear = getWesternYear();
+      const targetDays = Number(document.getElementById('cycleTargetDays').value) || 7;
+
+      // 週期：上月 25 日(不含) ~ 本月 25 日(含)
+      const startExclusive = new Date(wYear, mIdx - 1, 25, 23, 59, 59);
+      const baseDate = new Date(wYear, mIdx - 1, 25);
+      const endInclusive = new Date(wYear, mIdx, 25, 23, 59, 59);
+
+      document.getElementById('cycleMonthTitle').textContent = `${currentRocYear}年 ${MONTHS[mIdx]}`;
+      document.getElementById('cycleRangeDesc').textContent =
+        `計算週期：${startExclusive.getMonth() + 1}/26 ～ ${endInclusive.getMonth() + 1}/25（目標每 ${targetDays} 天 1 單）`;
+
+      const monthOrders = monthlyData[mIdx] || [];
+      const salesSet = new Set(settings.salesReps);
+      monthOrders.forEach(o => { if (o.salesRep) salesSet.add(o.salesRep); });
+      const salesList = Array.from(salesSet);
+
+      const tbody = document.getElementById('cycleTableBody');
+      tbody.innerHTML = salesList.map(rep => {
+        const repOrders = monthOrders.filter(o => o.salesRep === rep);
+        const cycleOrders = repOrders.filter(o => {
+          const d = parseDateSafe(o.orderDate);
+          return d && d > startExclusive && d <= endInclusive;
+        });
+
+        const count = cycleOrders.length;
+        const needMore = Math.max(0, Math.ceil(30 / 8) - count); // ROUNDUP(30/8, 0) = 4
+        const platedCount = repOrders.filter(o => isPlated(o)).length;
+
+        let lastDateStr = '-';
+        let diffHtml = `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-bold">本週期未收單</span>`;
+
+        if (count > 0) {
+          const maxTs = Math.max(...cycleOrders.map(o => parseDateSafe(o.orderDate).getTime()));
+          const maxD = new Date(maxTs);
+          lastDateStr = `${maxD.getMonth() + 1}月${maxD.getDate()}日`;
+          const daysFromBase = Math.round((maxD - baseDate) / 86400000);
+          const diff = daysFromBase - ((count - 1) * targetDays);
+          if (diff <= 0) {
+            diffHtml = `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold font-mono">${diff} 天 (超前)</span>`;
+          } else {
+            diffHtml = `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold font-mono">+${diff} 天 (落後)</span>`;
+          }
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2.5 font-bold text-slate-900">${escapeHtml(rep)}</td>
+            <td class="px-3 py-2.5 text-center font-mono font-bold text-blue-700">${count}</td>
+            <td class="px-3 py-2.5 text-slate-600">${lastDateStr}</td>
+            <td class="px-3 py-2.5 text-center">${diffHtml}</td>
+            <td class="px-3 py-2.5 text-center font-mono font-bold ${needMore > 0 ? 'text-amber-600' : 'text-emerald-600'}">${needMore > 0 ? `需補 ${needMore} 單` : '已達標'}</td>
+            <td class="px-3 py-2.5 text-center font-mono font-bold text-emerald-700">${platedCount}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // 業代 × 車型矩陣
+      const modelsInMonth = Array.from(new Set(monthOrders.map(o => o.model).filter(Boolean))).sort();
+      const matrixTable = document.getElementById('salesModelMatrixTable');
+      if (modelsInMonth.length === 0) {
+        matrixTable.innerHTML = `<tr><td class="p-4 text-center text-slate-400">本月尚無訂單資料</td></tr>`;
+        return;
+      }
+
+      let mHtml = `<thead class="bg-slate-100 text-slate-700 border-b border-slate-200"><tr>
+        <th class="px-3 py-2 font-bold">業代 \\ 車型</th>
+        ${modelsInMonth.map(m => `<th class="px-2.5 py-2 font-bold text-center">${escapeHtml(m)}</th>`).join('')}
+        <th class="px-3 py-2 font-bold text-center bg-blue-50 text-blue-800">小計</th>
+      </tr></thead><tbody class="divide-y divide-slate-100">`;
+
+      salesList.forEach(rep => {
+        let rowTotal = 0;
+        const cells = modelsInMonth.map(m => {
+          const c = monthOrders.filter(o => o.salesRep === rep && o.model === m && !isCancelled(o)).length;
+          rowTotal += c;
+          return `<td class="px-2.5 py-2 text-center font-mono ${c > 0 ? 'font-bold text-slate-800' : 'text-slate-300'}">${c}</td>`;
+        }).join('');
+        mHtml += `<tr><td class="px-3 py-2 font-bold text-slate-800">${escapeHtml(rep)}</td>${cells}<td class="px-3 py-2 text-center font-mono font-bold bg-blue-50/50 text-blue-800">${rowTotal}</td></tr>`;
+      });
+      mHtml += `</tbody>`;
+      matrixTable.innerHTML = mHtml;
+    }
+
+    // ==========================================
+    // 9. TAB 3: 保證書簽收明細 & APP 追蹤
+    // ==========================================
+    function setWarrantyFilter(mode) {
+      warrantyFilterMode = mode;
+      renderWarrantyView();
+    }
+
+    function renderWarrantyView() {
+      document.getElementById('warrantyYearBadge').textContent = `${currentRocYear}年度`;
+
+      const btnP = document.getElementById('wf-pending');
+      const btnA = document.getElementById('wf-all');
+      if (warrantyFilterMode === 'pending') {
+        btnP.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition';
+        btnA.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      } else {
+        btnA.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition';
+        btnP.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      }
+
+      const allPlated = [];
+      MONTHS.forEach((mName, mIdx) => {
+        (monthlyData[mIdx] || []).forEach(o => {
+          if (isPlated(o)) allPlated.push({ ...o, _monthIdx: mIdx, _monthName: mName });
+        });
+      });
+
+      const unWarranty = allPlated.filter(o => o.warranty !== '已繳').length;
+      const unApp = allPlated.filter(o => o.appInstalled !== '已安裝').length;
+
+      document.getElementById('warrantyStatsBar').innerHTML = `
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center">
+          <div class="text-[11px] text-emerald-700 font-bold">全年度已領牌</div>
+          <div class="text-lg font-extrabold text-emerald-900 font-mono">${allPlated.length}</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-center">
+          <div class="text-[11px] text-amber-700 font-bold">保證書未繳</div>
+          <div class="text-lg font-extrabold text-amber-900 font-mono">${unWarranty}</div>
+        </div>
+        <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-center">
+          <div class="text-[11px] text-rose-700 font-bold">APP 未安裝</div>
+          <div class="text-lg font-extrabold text-rose-900 font-mono">${unApp}</div>
+        </div>
+      `;
+
+      const list = warrantyFilterMode === 'pending'
+        ? allPlated.filter(o => o.warranty !== '已繳' || o.appInstalled !== '已安裝')
+        : allPlated;
+
+      const container = document.getElementById('warrantyListContainer');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200">目前沒有待追繳的保證書或未安裝 APP 紀錄！</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(o => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">${o._monthName}</span>
+              <span class="text-sm font-bold text-slate-900">${escapeHtml(o.owner)}</span>
+              <span class="text-xs font-mono font-bold text-emerald-700">${escapeHtml(o.plate || '-')}</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">
+              業代：${escapeHtml(o.salesRep)} · ${escapeHtml(o.model)} (${escapeHtml(o.color || '-')}) · 交期：${formatShortDate(o.deliveryDate)}
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="quickToggleField('${o.uid}', 'warranty', '已繳', '未繳', ${o._monthIdx})"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${o.warranty === '已繳' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">
+              保證書：${o.warranty === '已繳' ? '✓ 已繳' : '未繳'}
+            </button>
+            <button onclick="quickToggleField('${o.uid}', 'appInstalled', '已安裝', '未安裝', ${o._monthIdx})"
+              class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${o.appInstalled === '已安裝' ? 'bg-blue-100 text-blue-800 border-blue-200' : 'bg-rose-50 text-rose-800 border-rose-200'}">
+              APP：${o.appInstalled === '已安裝' ? '✓ 已安裝' : '未安裝'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==========================================
+    // 10. TAB 4: 年度總結算
+    // ==========================================
+    function renderSummaryView() {
+      const wYear = getWesternYear();
+      document.getElementById('summaryYearTitle').textContent = `${currentRocYear}年度 1~12月 營業所總結算表`;
+
+      let totNew = 0, totPlated = 0, totIns = 0, totUnWarranty = 0;
+      const salesAgg = {};
+      settings.salesReps.forEach(s => {
+        salesAgg[s] = { plated: 0, insAmt: 0, unW: 0, unA: 0 };
+      });
+
+      const monthRowsHtml = MONTHS.map((mName, mIdx) => {
+        const list = monthlyData[mIdx] || [];
+        const newCount = list.filter(o => isOrderInMonth(o, mIdx, wYear)).length;
+        const platedCount = list.filter(o => isPlated(o)).length;
+        const remainCount = list.filter(o => !isPlated(o) && !isCancelled(o)).length;
+        const cancelCount = list.filter(o => isCancelled(o)).length;
+        const insSum = list.reduce((a, o) => a + (Number(o.insuranceAmt) || 0), 0);
+
+        totNew += newCount;
+        totPlated += platedCount;
+        totIns += insSum;
+
+        list.forEach(o => {
+          const rep = o.salesRep || '(未填)';
+          if (!salesAgg[rep]) salesAgg[rep] = { plated: 0, insAmt: 0, unW: 0, unA: 0 };
+          salesAgg[rep].insAmt += (Number(o.insuranceAmt) || 0);
+          if (isPlated(o)) {
+            salesAgg[rep].plated++;
+            if (o.warranty !== '已繳') { salesAgg[rep].unW++; totUnWarranty++; }
+            if (o.appInstalled !== '已安裝') salesAgg[rep].unA++;
+          }
+        });
+
+        return `
+          <tr onclick="currentMonthIdx=${mIdx}; switchMainTab('orders'); renderMonthBar();" class="hover:bg-blue-50/50 cursor-pointer">
+            <td class="px-3 py-2 font-bold text-slate-800">${mName}</td>
+            <td class="px-3 py-2 text-right font-mono font-bold text-blue-700">${newCount}</td>
+            <td class="px-3 py-2 text-right font-mono font-bold text-emerald-700">${platedCount}</td>
+            <td class="px-3 py-2 text-right font-mono text-amber-700">${remainCount}</td>
+            <td class="px-3 py-2 text-right font-mono text-slate-500">${cancelCount}</td>
+            <td class="px-3 py-2 text-right font-mono font-semibold text-slate-800">$${formatMoney(insSum)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('summaryMonthTableBody').innerHTML = monthRowsHtml + `
+        <tr class="bg-slate-100 font-extrabold text-slate-900">
+          <td class="px-3 py-2.5">全年度合計</td>
+          <td class="px-3 py-2.5 text-right font-mono text-blue-800">${totNew}</td>
+          <td class="px-3 py-2.5 text-right font-mono text-emerald-800">${totPlated}</td>
+          <td class="px-3 py-2.5 text-right text-slate-400">-</td>
+          <td class="px-3 py-2.5 text-right text-slate-400">-</td>
+          <td class="px-3 py-2.5 text-right font-mono text-emerald-800">$${formatMoney(totIns)}</td>
+        </tr>
+      `;
+
+      document.getElementById('annualKpiGrid').innerHTML = `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
+          <div class="text-[11px] text-slate-500 font-medium">${currentRocYear}年 累積新收單</div>
+          <div class="text-2xl font-extrabold text-blue-700 font-mono mt-0.5">${totNew}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
+          <div class="text-[11px] text-slate-500 font-medium">${currentRocYear}年 累積領牌數</div>
+          <div class="text-2xl font-extrabold text-emerald-700 font-mono mt-0.5">${totPlated}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
+          <div class="text-[11px] text-slate-500 font-medium">${currentRocYear}年 累積保險額</div>
+          <div class="text-xl font-extrabold text-purple-700 font-mono mt-1">$${formatMoney(totIns)}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs">
+          <div class="text-[11px] text-slate-500 font-medium">未繳保證書總數</div>
+          <div class="text-2xl font-extrabold text-amber-600 font-mono mt-0.5">${totUnWarranty}</div>
+        </div>
+      `;
+
+      const sortedReps = Object.entries(salesAgg).sort((a, b) => b[1].plated - a[1].plated || b[1].insAmt - a[1].insAmt);
+      document.getElementById('summarySalesTableBody').innerHTML = sortedReps.map(([rep, d]) => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 font-bold text-slate-900">${escapeHtml(rep)}</td>
+          <td class="px-3 py-2.5 text-right font-mono font-bold text-emerald-700">${d.plated}</td>
+          <td class="px-3 py-2.5 text-right font-mono font-bold text-purple-700">$${formatMoney(d.insAmt)}</td>
+          <td class="px-3 py-2.5 text-right font-mono ${d.unW > 0 ? 'font-bold text-amber-600' : 'text-slate-400'}">${d.unW}</td>
+          <td class="px-3 py-2.5 text-right font-mono ${d.unA > 0 ? 'font-bold text-rose-600' : 'text-slate-400'}">${d.unA}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ==========================================
+    // 11. 新增 / 編輯 / 刪除訂單 & 殘單結轉
+    // ==========================================
+    function openOrderModal(uid = null) {
+      const fSales = document.getElementById('fSalesRep');
+      const fModel = document.getElementById('fModel');
+      const fInsurance = document.getElementById('fInsurance');
+      const fLoanComp = document.getElementById('fLoanComp');
+
+      fSales.innerHTML = settings.salesReps.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      fModel.innerHTML = settings.carModels.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+      fInsurance.innerHTML = `<option value="">(未填)</option>` + (settings.insuranceCompanies || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      fLoanComp.innerHTML = `<option value="">(未填)</option>` + (settings.loanBanks || []).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+
+      document.getElementById('orderModalMonthHint').textContent = `所屬工作表：${currentRocYear}年 ${MONTHS[currentMonthIdx]}`;
+
+      if (uid) {
+        const item = (monthlyData[currentMonthIdx] || []).find(o => o.uid === uid);
+        if (!item) return;
+        document.getElementById('orderModalTitle').textContent = `編輯訂單 (${item.owner})`;
+        document.getElementById('btnDeleteOrder').classList.remove('hidden');
+        document.getElementById('editUid').value = item.uid;
+        document.getElementById('editMonthIdx').value = String(currentMonthIdx);
+
+        // 若原訂單有舊值不在目前選單內，暫時補上避免遺失
+        if (item.salesRep && !settings.salesReps.includes(item.salesRep)) {
+          fSales.innerHTML += `<option value="${escapeHtml(item.salesRep)}">${escapeHtml(item.salesRep)}</option>`;
+        }
+        if (item.model && !settings.carModels.includes(item.model)) {
+          fModel.innerHTML += `<option value="${escapeHtml(item.model)}">${escapeHtml(item.model)}</option>`;
+        }
+        if (item.insurance && !(settings.insuranceCompanies || []).includes(item.insurance)) {
+          fInsurance.innerHTML += `<option value="${escapeHtml(item.insurance)}">${escapeHtml(item.insurance)}</option>`;
+        }
+        if (item.loanComp && !(settings.loanBanks || []).includes(item.loanComp)) {
+          fLoanComp.innerHTML += `<option value="${escapeHtml(item.loanComp)}">${escapeHtml(item.loanComp)}</option>`;
+        }
+
+        fSales.value = item.salesRep || '';
+        document.getElementById('fNoteFlag').value = item.noteFlag || '';
+        document.getElementById('fStatus').value = item.status || '訂單';
+        fModel.value = item.model || '';
+        document.getElementById('fColor').value = item.color || '';
+        document.getElementById('fOwner').value = item.owner || '';
+        document.getElementById('fCorpCode').value = item.corpCode || '';
+        document.getElementById('fOrderNo').value = item.orderNo || '';
+        document.getElementById('fVin').value = item.vin || '';
+        document.getElementById('fPlate').value = item.plate || '';
+        fInsurance.value = item.insurance || '';
+        document.getElementById('fInsuranceAmt').value = item.insuranceAmt || '';
+        document.getElementById('fPayMethod').value = item.payMethod || '';
+        fLoanComp.value = item.loanComp || '';
+        document.getElementById('fAppInstalled').value = item.appInstalled || '';
+        document.getElementById('fWarranty').value = item.warranty || '';
+        document.getElementById('fBuyType').value = item.buyType || '';
+        document.getElementById('fSource').value = item.source || '';
+        document.getElementById('fNotes').value = item.notes || '';
+        document.getElementById('fOrderDate').value = toIsoDateStr(item.orderDate);
+        document.getElementById('fDeliveryDate').value = toIsoDateStr(item.deliveryDate);
+        document.getElementById('fDeposit').value = item.deposit || '';
+        document.getElementById('fDepositMethod').value = item.depositMethod || '';
+        document.getElementById('fProxyRemit').value = item.proxyRemit || '';
+      } else {
+        document.getElementById('orderForm').reset();
+        document.getElementById('orderModalTitle').textContent = '新增訂單';
+        document.getElementById('btnDeleteOrder').classList.add('hidden');
+        document.getElementById('editUid').value = '';
+        document.getElementById('editMonthIdx').value = String(currentMonthIdx);
+        document.getElementById('fNoteFlag').value = '可';
+        document.getElementById('fStatus').value = '訂單';
+        const today = new Date();
+        document.getElementById('fOrderDate').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      }
+
+      document.getElementById('orderModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeOrderModal() {
+      document.getElementById('orderModal').classList.add('hidden');
+    }
+
+    function saveOrder(e) {
+      if (e) e.preventDefault();
+      const ownerInput = document.getElementById('fOwner');
+      const owner = ownerInput.value.trim();
+      if (!owner) {
+        showToast('請填寫「車主姓名 (F 欄)」', 'error');
+        ownerInput.focus();
+        ownerInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      const uid = document.getElementById('editUid').value;
+      const mIdx = Number(document.getElementById('editMonthIdx').value || currentMonthIdx);
+      if (!Array.isArray(monthlyData[mIdx])) monthlyData[mIdx] = [];
+
+      const record = {
+        uid: uid || generateUid(),
+        salesRep: document.getElementById('fSalesRep').value,
+        noteFlag: document.getElementById('fNoteFlag').value,
+        status: document.getElementById('fStatus').value,
+        model: document.getElementById('fModel').value,
+        color: document.getElementById('fColor').value.trim(),
+        owner,
+        corpCode: document.getElementById('fCorpCode').value.trim().toUpperCase(),
+        orderNo: document.getElementById('fOrderNo').value.trim(),
+        vin: document.getElementById('fVin').value.trim().toUpperCase(),
+        plate: document.getElementById('fPlate').value.trim().toUpperCase(),
+        insurance: document.getElementById('fInsurance').value,
+        insuranceAmt: Number(document.getElementById('fInsuranceAmt').value) || 0,
+        payMethod: document.getElementById('fPayMethod').value,
+        loanComp: document.getElementById('fLoanComp').value,
+        appInstalled: document.getElementById('fAppInstalled').value,
+        warranty: document.getElementById('fWarranty').value,
+        buyType: document.getElementById('fBuyType').value,
+        source: document.getElementById('fSource').value,
+        notes: document.getElementById('fNotes').value.trim(),
+        orderDate: document.getElementById('fOrderDate').value,
+        deliveryDate: document.getElementById('fDeliveryDate').value,
+        deposit: Number(document.getElementById('fDeposit').value) || 0,
+        depositMethod: document.getElementById('fDepositMethod').value,
+        proxyRemit: document.getElementById('fProxyRemit').value
+      };
+
+      if (uid) {
+        const idx = monthlyData[mIdx].findIndex(o => o.uid === uid);
+        if (idx !== -1) monthlyData[mIdx][idx] = record;
+        showToast(`已更新 ${owner} 的訂單資料`, 'success');
+      } else {
+        monthlyData[mIdx].unshift(record);
+        // 新增時解除舊篩選，讓新資料立刻可見
+        resetAllFilters();
+        showToast(`已新增 ${owner} 至 ${MONTHS[mIdx]}`, 'success');
+      }
+
+      saveData();
+      closeOrderModal();
+      renderMonthBar();
+      populateOrderFilters();
+      renderCurrentTab();
+    }
+
+    function confirmDeleteCurrentOrder() {
+      const uid = document.getElementById('editUid').value;
+      const mIdx = Number(document.getElementById('editMonthIdx').value || currentMonthIdx);
+      const item = (monthlyData[mIdx] || []).find(o => o.uid === uid);
+      if (!item) return;
+
+      openConfirmModal(
+        '確定刪除此筆訂單？',
+        `即將從 ${MONTHS[mIdx]} 刪除車主「${item.owner}」的資料，此操作無法復原。`,
+        () => {
+          monthlyData[mIdx] = monthlyData[mIdx].filter(o => o.uid !== uid);
+          saveData();
+          closeOrderModal();
+          renderMonthBar();
+          renderCurrentTab();
+          showToast(`已刪除 ${item.owner}`, 'info');
+        }
+      );
+    }
+
+    function openCarryOverModal() {
+      const curList = monthlyData[currentMonthIdx] || [];
+      const candidates = curList.filter(o => !isPlated(o) && !isCancelled(o));
+      if (candidates.length === 0) {
+        showToast(`${MONTHS[currentMonthIdx]}目前沒有未領牌的殘單需要結轉`, 'info');
+        return;
+      }
+
+      const isDec = currentMonthIdx === 11;
+      const targetLabel = isDec ? `${currentRocYear + 1}年度 一月` : `${MONTHS[currentMonthIdx + 1]}`;
+
+      openConfirmModal(
+        `結轉殘單至 ${targetLabel}`,
+        `將把 ${MONTHS[currentMonthIdx]} 共 ${candidates.length} 筆尚未領牌的訂單，以「新車殘單」複製至 ${targetLabel}（已存在的同訂單號不會重複）。`,
+        () => {
+          let targetArr;
+          if (isDec) {
+            const nextYr = currentRocYear + 1;
+            if (!yearlyData[nextYr]) yearlyData[nextYr] = createEmptyYearData();
+            targetArr = yearlyData[nextYr][0];
+          } else {
+            targetArr = monthlyData[currentMonthIdx + 1];
+          }
+
+          let added = 0;
+          candidates.forEach(c => {
+            const dup = targetArr.some(t => (c.orderNo && t.orderNo === c.orderNo) || (c.owner === t.owner && c.model === t.model));
+            if (!dup) {
+              targetArr.push({ ...c, uid: generateUid(), status: '新車殘單' });
+              added++;
+            }
+          });
+
+          saveData();
+          renderYearSelector();
+          renderMonthBar();
+          showToast(`成功結轉 ${added} 筆殘單至 ${targetLabel}`, 'success');
+        }
+      );
+    }
+
+    // ==========================================
+    // 12. Excel 1:1 雙向無縫同步 (Import / Export)
+    // ==========================================
+    function openExcelModal() {
+      document.getElementById('excelActiveYearBadge').textContent = `${currentRocYear}年度`;
+      document.getElementById('exportCurMonthHint').textContent = `(${currentRocYear}年${MONTHS[currentMonthIdx]})`;
+      document.getElementById('excelModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeExcelModal() {
+      document.getElementById('excelModal').classList.add('hidden');
+    }
+
+    function handleImportFullWorkbook(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          const data = new Uint8Array(ev.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+
+          let totalImported = 0;
+          let importedSheets = 0;
+          const foundSales = new Set(settings.salesReps);
+          const foundModels = new Set(settings.carModels);
+          const foundIns = new Set(settings.insuranceCompanies || DEFAULT_SETTINGS.insuranceCompanies);
+          const foundLoans = new Set(settings.loanBanks || DEFAULT_SETTINGS.loanBanks);
+          const wYear = getWesternYear();
+
+          MONTHS.forEach((mName, mIdx) => {
+            if (!wb.SheetNames.includes(mName)) return;
+            const ws = wb.Sheets[mName];
+            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            if (rows.length < 2) return;
+
+            // 尋找表頭列（含「業代」與「車主」）
+            let headerRowIdx = rows.findIndex(r => String(r[0] || '').includes('業代') && String(r[5] || '').includes('車主'));
+            if (headerRowIdx === -1) headerRowIdx = 1;
+
+            const monthRecords = [];
+            for (let i = headerRowIdx + 1; i < rows.length; i++) {
+              const row = rows[i];
+              const salesRep = String(row[0] || '').trim();
+              const model = String(row[3] || '').trim();
+              const owner = String(row[5] || '').trim();
+              const insurance = String(row[10] || '').trim();
+              const loanComp = String(row[13] || '').trim();
+
+              if (!salesRep && !owner && !model) continue;
+              if (salesRep === '合計' || salesRep === '總計' || salesRep === '業代') continue;
+
+              if (salesRep) foundSales.add(salesRep);
+              if (model) foundModels.add(model);
+              if (insurance) foundIns.add(insurance);
+              if (loanComp) foundLoans.add(loanComp);
+
+              monthRecords.push({
+                uid: generateUid(),
+                salesRep,
+                noteFlag: String(row[1] || '').trim(),
+                status: String(row[2] || '').trim() || '訂單',
+                model,
+                color: String(row[4] || '').trim(),
+                owner,
+                corpCode: String(row[6] || '').trim(),
+                orderNo: String(row[7] || '').trim(),
+                vin: String(row[8] || '').trim(),
+                plate: String(row[9] || '').trim(),
+                insurance,
+                insuranceAmt: Number(String(row[11] || '0').replace(/,/g, '')) || 0,
+                payMethod: String(row[12] || '').trim(),
+                loanComp,
+                appInstalled: String(row[14] || '').trim(),
+                warranty: String(row[15] || '').trim(),
+                buyType: String(row[16] || '').trim(),
+                source: String(row[17] || '').trim(),
+                notes: String(row[18] || '').trim(),
+                orderDate: toIsoDateStr(row[19], wYear),
+                deliveryDate: toIsoDateStr(row[20], wYear),
+                deposit: Number(String(row[21] || '0').replace(/,/g, '')) || 0,
+                depositMethod: String(row[22] || '').trim(),
+                proxyRemit: String(row[23] || '').trim()
+              });
+            }
+            monthlyData[mIdx] = monthRecords;
+            totalImported += monthRecords.length;
+            importedSheets++;
+          });
+
+          if (importedSheets === 0) {
+            showToast('檔案內未找到「一月 ～ 十二月」工作表，請確認檔案格式', 'error');
+            return;
+          }
+
+          settings.salesReps = Array.from(foundSales);
+          settings.carModels = Array.from(foundModels);
+          settings.insuranceCompanies = Array.from(foundIns);
+          settings.loanBanks = Array.from(foundLoans);
+          saveData();
+          closeExcelModal();
+          renderMonthBar();
+          populateOrderFilters();
+          renderCurrentTab();
+          showToast(`成功匯入 ${importedSheets} 個月份，共 ${totalImported} 筆資料！`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('讀取 Excel 失敗，請確認檔案未受密碼保護', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function orderToRow24(o) {
+      return [
+        o.salesRep || '', o.noteFlag || '', o.status || '', o.model || '', o.color || '',
+        o.owner || '', o.corpCode || '', o.orderNo || '', o.vin || '', o.plate || '',
+        o.insurance || '', Number(o.insuranceAmt) || 0, o.payMethod || '', o.loanComp || '',
+        o.appInstalled || '', o.warranty || '', o.buyType || '', o.source || '',
+        o.notes || '', o.orderDate || '', o.deliveryDate || '',
+        Number(o.deposit) || 0, o.depositMethod || '', o.proxyRemit || ''
+      ];
+    }
+
+    function exportFullWorkbook(scope) {
+      try {
+        const wb = XLSX.utils.book_new();
+        const indices = scope === 'current' ? [currentMonthIdx] : MONTHS.map((_, i) => i);
+
+        indices.forEach(mIdx => {
+          const rows = [
+            ['', '', '欄1', '欄2', '欄3', '欄4', '欄5', '欄6', '欄7', '欄8', '欄9', '欄10', '欄11', '欄12', '欄13', '欄14', '欄15', '欄16', '欄17'],
+            HEADERS_24,
+            ...(monthlyData[mIdx] || []).map(orderToRow24)
+          ];
+          const ws = XLSX.utils.aoa_to_sheet(rows);
+          XLSX.utils.book_append_sheet(wb, ws, MONTHS[mIdx]);
+        });
+
+        if (scope === 'all') {
+          // 保證書簽收明細
+          const wRows = [['月份', '業代', '車型', '車主', '車牌', '交期', '保證書', 'APP安裝']];
+          MONTHS.forEach((mName, mIdx) => {
+            (monthlyData[mIdx] || []).filter(isPlated).forEach(o => {
+              wRows.push([mName, o.salesRep, o.model, o.owner, o.plate, o.deliveryDate, o.warranty || '未繳', o.appInstalled || '未安裝']);
+            });
+          });
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wRows), '保證書簽收明細');
+
+          // 總結算
+          const wYear = getWesternYear();
+          const sRows = [['月份', '當月新收單', '已領牌/領牌車', '新車殘單/訂單', '退購', '保險總額']];
+          MONTHS.forEach((mName, mIdx) => {
+            const list = monthlyData[mIdx] || [];
+            sRows.push([
+              mName,
+              list.filter(o => isOrderInMonth(o, mIdx, wYear)).length,
+              list.filter(isPlated).length,
+              list.filter(o => !isPlated(o) && !isCancelled(o)).length,
+              list.filter(isCancelled).length,
+              list.reduce((a, o) => a + (Number(o.insuranceAmt) || 0), 0)
+            ]);
+          });
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sRows), '總結算');
+        }
+
+        const fileName = scope === 'current'
+          ? `${currentRocYear}鳳山所訂單資料_${MONTHS[currentMonthIdx]}.xlsx`
+          : `${currentRocYear}鳳山所訂單資料_全年度.xlsx`;
+
+        XLSX.writeFile(wb, fileName);
+        showToast(`已匯出 ${fileName}`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('匯出 Excel 失敗', 'error');
+      }
+    }
+
+    // ==========================================
+    // 13. 營業所後台設定 (業代/車型/保險公司/貸款銀行/密碼)
+    // ==========================================
+    function openAdminAuth() {
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminAuthError').classList.add('hidden');
+      document.getElementById('adminAuthModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeAdminAuth() {
+      document.getElementById('adminAuthModal').classList.add('hidden');
+    }
+
+    function verifyAdminPassword(e) {
+      e.preventDefault();
+      const pw = document.getElementById('adminPasswordInput').value;
+      if (pw === settings.adminPassword) {
+        closeAdminAuth();
+        renderAdminLists();
+        document.getElementById('adminSettingsModal').classList.remove('hidden');
+        refreshIcons();
+      } else {
+        document.getElementById('adminAuthError').classList.remove('hidden');
+      }
+    }
+
+    function closeAdminSettings() {
+      document.getElementById('adminSettingsModal').classList.add('hidden');
+    }
+
+    function renderAdminLists() {
+      document.getElementById('adminSalesList').innerHTML = settings.salesReps.map((s, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
+          ${escapeHtml(s)} <button onclick="removeSalesRep(${idx})" class="text-slate-400 hover:text-red-500">✕</button>
+        </span>
+      `).join('');
+
+      document.getElementById('adminModelList').innerHTML = settings.carModels.map((m, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-800 text-xs font-medium border border-blue-200">
+          ${escapeHtml(m)} <button onclick="removeCarModel(${idx})" class="text-blue-400 hover:text-red-500">✕</button>
+        </span>
+      `).join('');
+
+      document.getElementById('adminInsuranceList').innerHTML = (settings.insuranceCompanies || []).map((ins, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-purple-800 text-xs font-medium border border-purple-200">
+          ${escapeHtml(ins)} <button onclick="removeInsuranceOption(${idx})" class="text-purple-400 hover:text-red-500">✕</button>
+        </span>
+      `).join('');
+
+      document.getElementById('adminLoanList').innerHTML = (settings.loanBanks || []).map((bank, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-medium border border-emerald-200">
+          ${escapeHtml(bank)} <button onclick="removeLoanBank(${idx})" class="text-emerald-400 hover:text-red-500">✕</button>
+        </span>
+      `).join('');
+    }
+
+    function addSalesRep() {
+      const inp = document.getElementById('newSalesRepInput');
+      const v = inp.value.trim();
+      if (v && !settings.salesReps.includes(v)) {
+        settings.salesReps.push(v);
+        saveData(); renderAdminLists(); populateOrderFilters(); renderCurrentTab();
+        showToast(`已新增業代「${v}」`, 'success');
+      }
+      inp.value = '';
+    }
+
+    function removeSalesRep(idx) {
+      if (settings.salesReps.length <= 1) return;
+      settings.salesReps.splice(idx, 1);
+      saveData(); renderAdminLists(); populateOrderFilters(); renderCurrentTab();
+    }
+
+    function addCarModel() {
+      const inp = document.getElementById('newCarModelInput');
+      const v = inp.value.trim();
+      if (v && !settings.carModels.includes(v)) {
+        settings.carModels.push(v);
+        saveData(); renderAdminLists(); populateOrderFilters(); renderCurrentTab();
+        showToast(`已新增車型「${v}」`, 'success');
+      }
+      inp.value = '';
+    }
+
+    function removeCarModel(idx) {
+      if (settings.carModels.length <= 1) return;
+      settings.carModels.splice(idx, 1);
+      saveData(); renderAdminLists(); populateOrderFilters(); renderCurrentTab();
+    }
+
+    function addInsuranceOption() {
+      const inp = document.getElementById('newInsuranceInput');
+      const v = inp.value.trim();
+      if (!Array.isArray(settings.insuranceCompanies)) settings.insuranceCompanies = [];
+      if (v && !settings.insuranceCompanies.includes(v)) {
+        settings.insuranceCompanies.push(v);
+        saveData(); renderAdminLists();
+        showToast(`已新增保險選項「${v}」`, 'success');
+      }
+      inp.value = '';
+    }
+
+    function removeInsuranceOption(idx) {
+      if (!Array.isArray(settings.insuranceCompanies)) return;
+      settings.insuranceCompanies.splice(idx, 1);
+      saveData(); renderAdminLists();
+    }
+
+    function addLoanBank() {
+      const inp = document.getElementById('newLoanBankInput');
+      const v = inp.value.trim();
+      if (!Array.isArray(settings.loanBanks)) settings.loanBanks = [];
+      if (v && !settings.loanBanks.includes(v)) {
+        settings.loanBanks.push(v);
+        saveData(); renderAdminLists();
+        showToast(`已新增貸款銀行「${v}」`, 'success');
+      }
+      inp.value = '';
+    }
+
+    function removeLoanBank(idx) {
+      if (!Array.isArray(settings.loanBanks)) return;
+      settings.loanBanks.splice(idx, 1);
+      saveData(); renderAdminLists();
+    }
+
+    function updateAdminPassword() {
+      const inp = document.getElementById('newPasswordInput');
+      const pw = inp.value.trim();
+      if (pw.length < 4) {
+        showToast('密碼至少需 4 碼', 'error');
+        return;
+      }
+      settings.adminPassword = pw;
+      saveData();
+      inp.value = '';
+      showToast('管理密碼已更新', 'success');
+    }
+
+    function confirmResetSampleData() {
+      openConfirmModal(
+        '確定重置範例資料？',
+        '將清除目前本機的所有年度訂單並恢復預設範例（不影響已匯出的 Excel）。',
+        () => {
+          yearlyData = {};
+          yearlyData[DEFAULT_ROC_YEAR] = buildSampleData();
+          currentRocYear = DEFAULT_ROC_YEAR;
+          monthlyData = yearlyData[DEFAULT_ROC_YEAR];
+          settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+          currentMonthIdx = 3;
+          saveData(true);
+          closeAdminSettings();
+          renderYearSelector();
+          renderMonthBar();
+          populateOrderFilters();
+          renderCurrentTab();
+          showToast('已重置為預設鳳山所範例資料', 'info');
+        }
+      );
+    }
+
+    // ==========================================
+    // 14. Google 試算表雲端即時同步備份
+    // ==========================================
+    const GAS_TEMPLATE_CODE = `// 鳳山所訂單資料管理系統 - Google 試算表雲端同步腳本
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var backupSheet = ss.getSheetByName('_SYS_BACKUP');
+  if (!backupSheet) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, message: '尚無雲端備份資料' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  var chunks = backupSheet.getRange(1, 1, backupSheet.getLastRow(), 1).getValues().map(function(r){ return r[0]; }).join('');
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, data: JSON.parse(chunks) }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // 1. 寫入完整系統 JSON 備份 (支援多年度無損還原)
+    var backupSheet = ss.getSheetByName('_SYS_BACKUP') || ss.insertSheet('_SYS_BACKUP');
+    backupSheet.clear();
+    var jsonStr = JSON.stringify(payload);
+    var chunkSize = 40000;
+    var rows = [];
+    for (var i = 0; i < jsonStr.length; i += chunkSize) {
+      rows.push([jsonStr.substring(i, i + chunkSize)]);
+    }
+    backupSheet.getRange(1, 1, rows.length, 1).setValues(rows);
+
+    // 2. 同步輸出目前作用年度的「一月～十二月」標準 24 欄工作表供 Excel 共用
+    var months = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+    var headers = ['業代','註','狀態','車型','車色','車主','企編','訂單','車身','車牌','保險','保險金額','購買方式','貸款公司','APP安裝','保證書','購別','來源','備註','日期','交期','訂金','入款方式','是否代匯'];
+    var activeYearData = payload.yearlyData[payload.activeYear] || {};
+
+    months.forEach(function(mName, mIdx) {
+      var list = activeYearData[mIdx] || [];
+      var sh = ss.getSheetByName(mName) || ss.insertSheet(mName);
+      sh.clear();
+      var out = [headers];
+      list.forEach(function(o) {
+        out.push([
+          o.salesRep||'', o.noteFlag||'', o.status||'', o.model||'', o.color||'',
+          o.owner||'', o.corpCode||'', o.orderNo||'', o.vin||'', o.plate||'',
+          o.insurance||'', Number(o.insuranceAmt)||0, o.payMethod||'', o.loanComp||'',
+          o.appInstalled||'', o.warranty||'', o.buyType||'', o.source||'',
+          o.notes||'', o.orderDate||'', o.deliveryDate||'',
+          Number(o.deposit)||0, o.depositMethod||'', o.proxyRemit||''
+        ]);
+      });
+      sh.getRange(1, 1, out.length, headers.length).setValues(out);
+    });
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, time: new Date().toISOString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, message: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+    function updateCloudIndicator(state = 'idle') {
+      const dot = document.getElementById('cloudStatusDot');
+      const modalDot = document.getElementById('cloudModalDot');
+      const statusText = document.getElementById('cloudStatusText');
+      const lastSyncText = document.getElementById('cloudLastSyncText');
+
+      if (!cloudConfig.url) {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-300 ring-2 ring-indigo-600';
+        modalDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+        statusText.textContent = '尚未連結 Google 試算表';
+      } else if (state === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-ping ring-2 ring-indigo-600';
+        modalDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+        statusText.textContent = '正在同步至 Google 雲端...';
+      } else if (state === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-400 ring-2 ring-indigo-600';
+        modalDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        statusText.textContent = '同步失敗，請檢查網址與權限';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-indigo-600';
+        modalDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        statusText.textContent = cloudConfig.autoSync ? '已連結（自動背景備份中）' : '已連結（手動同步模式）';
+      }
+      lastSyncText.textContent = cloudConfig.lastSync ? `上次同步 ${cloudConfig.lastSync}` : '';
+    }
+
+    function openCloudModal() {
+      document.getElementById('inputCloudUrl').value = cloudConfig.url || '';
+      document.getElementById('chkAutoSync').checked = Boolean(cloudConfig.autoSync);
+      document.getElementById('gasScriptPreview').value = GAS_TEMPLATE_CODE;
+      updateCloudIndicator();
+      document.getElementById('cloudModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeCloudModal() {
+      document.getElementById('cloudModal').classList.add('hidden');
+    }
+
+    function saveCloudConfig(silent = false) {
+      cloudConfig.url = document.getElementById('inputCloudUrl').value.trim();
+      cloudConfig.autoSync = document.getElementById('chkAutoSync').checked;
+      try {
+        localStorage.setItem(STORAGE_KEYS.CLOUD, JSON.stringify(cloudConfig));
+      } catch {}
+      updateCloudIndicator();
+      if (!silent) showToast('Google 雲端設定已儲存', 'success');
+    }
+
+    function copyGasScript() {
+      const ta = document.getElementById('gasScriptPreview');
+      ta.select();
+      ta.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('已複製 Google 同步腳本，請貼到 Apps Script！', 'success');
+      } catch {
+        showToast('請手動全選下方程式碼複製', 'info');
+      }
+    }
+
+    async function syncPushToCloud(isAuto = false) {
+      if (!cloudConfig.url) {
+        if (!isAuto) showToast('請先填入 Google Apps Script 網址並儲存', 'error');
+        return;
+      }
+      updateCloudIndicator('syncing');
+      try {
+        const payload = {
+          activeYear: currentRocYear,
+          yearlyData,
+          settings,
+          updatedAt: new Date().toISOString()
+        };
+        await fetch(cloudConfig.url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const now = new Date();
+        cloudConfig.lastSync = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        try { localStorage.setItem(STORAGE_KEYS.CLOUD, JSON.stringify(cloudConfig)); } catch {}
+        updateCloudIndicator('ok');
+        if (!isAuto) showToast('已上傳備份至 Google 試算表！', 'success');
+      } catch (err) {
+        console.error(err);
+        updateCloudIndicator('error');
+        if (!isAuto) showToast('上傳失敗，請確認網路與 Apps Script 權限', 'error');
+      }
+    }
+
+    async function syncPullFromCloud() {
+      if (!cloudConfig.url) {
+        showToast('請先填入 Google Apps Script 網址並儲存', 'error');
+        return;
+      }
+      updateCloudIndicator('syncing');
+      try {
+        const res = await fetch(cloudConfig.url);
+        const json = await res.json();
+        if (!json.ok || !json.data || !json.data.yearlyData) {
+          throw new Error(json.message || '雲端尚無資料');
+        }
+        yearlyData = json.data.yearlyData;
+        if (json.data.settings) {
+          settings = { ...DEFAULT_SETTINGS, ...json.data.settings };
+        }
+        if (json.data.activeYear && yearlyData[json.data.activeYear]) {
+          currentRocYear = Number(json.data.activeYear);
+        }
+        monthlyData = yearlyData[currentRocYear];
+        const now = new Date();
+        cloudConfig.lastSync = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        try { localStorage.setItem(STORAGE_KEYS.CLOUD, JSON.stringify(cloudConfig)); } catch {}
+        saveData(true);
+        updateCloudIndicator('ok');
+        renderYearSelector();
+        renderMonthBar();
+        populateOrderFilters();
+        renderCurrentTab();
+        showToast('已從 Google 試算表同步最新資料！', 'success');
+      } catch (err) {
+        console.error(err);
+        updateCloudIndicator('error');
+        showToast(`拉取失敗：${err.message || '請確認網址正確'}`, 'error');
+      }
+    }
+
+    // ==========================================
+    // 15. 自訂確認視窗 & Toast 提示
+    // ==========================================
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingConfirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      pendingConfirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      const cb = pendingConfirmCallback;
+      closeConfirmModal();
+      if (typeof cb === 'function') cb();
+    });
+
+    function showToast(msg, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-enter px-4 py-2.5 rounded-xl text-xs font-bold shadow-lg ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      const box = document.getElementById('toastContainer');
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 2400);
+    }
+
+    // ==========================================
+    // 16. 系統初始化
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAllData();
+      renderYearSelector();
+      renderMonthBar();
+      populateOrderFilters();
+      updateCloudIndicator();
+      switchMainTab('orders');
+      refreshIcons();
+    });
+  </script>
+</body>
+</html>
