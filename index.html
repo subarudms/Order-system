@@ -203,7 +203,7 @@
           <div class="relative flex-1">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
             <input id="searchInput" type="text" oninput="renderOrdersTab()"
-              placeholder="搜尋車主、企編、車牌、車身、備註..."
+              placeholder="搜尋車主、企編、車牌、車身、互掛、備註..."
               class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
             <button id="btnClearSearch" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
               <i data-lucide="x-circle" class="w-4 h-4"></i>
@@ -240,7 +240,7 @@
         </div>
       </section>
 
-      <!-- 3. 訂單列表 (卡片 / 1:1 類 Excel 24欄表格) -->
+      <!-- 3. 訂單列表 (卡片 / 1:1 類 Excel 25欄表格) -->
       <div id="cardViewContainer" class="space-y-3"></div>
 
       <div id="tableViewContainer" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -272,6 +272,7 @@
                 <th class="px-2.5 py-2.5 font-bold text-right">訂金</th>
                 <th class="px-2.5 py-2.5 font-bold">入款方式</th>
                 <th class="px-2.5 py-2.5 font-bold">是否代匯</th>
+                <th class="px-2.5 py-2.5 font-bold text-indigo-700">實際業務</th>
               </tr>
             </thead>
             <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
@@ -434,7 +435,7 @@
     <span>新增訂單</span>
   </button>
 
-  <!-- ==================== 1. 新增 / 編輯訂單抽屜 (完整對應 A~X 24欄) ==================== -->
+  <!-- ==================== 1. 新增 / 編輯訂單抽屜 (完整對應 A~X + 互掛業務) ==================== -->
   <div id="orderModal" class="fixed inset-0 z-50 hidden">
     <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeOrderModal()"></div>
     <div class="absolute inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col sheet-enter">
@@ -485,6 +486,15 @@
                 <option value="退購">退購</option>
               </select>
             </div>
+          </div>
+
+          <!-- 互掛業績紀錄：實際簽訂業務 -->
+          <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label for="fActualSalesRep" class="text-xs font-bold text-indigo-900 flex items-center gap-1.5 shrink-0">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-indigo-600"></i>
+              實際簽訂業務 <span class="text-[10px] font-normal text-indigo-600">(互掛業績紀錄)</span>
+            </label>
+            <select id="fActualSalesRep" class="w-full sm:w-56 px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg text-sm font-medium text-indigo-950 focus:ring-2 focus:ring-indigo-500 outline-none"></select>
           </div>
 
           <div class="grid grid-cols-3 gap-2.5">
@@ -706,7 +716,7 @@
             <i data-lucide="upload-cloud" class="w-4 h-4 text-blue-600"></i> 匯入原檔 (115鳳山所訂單資料.xlsx)
           </h3>
           <p class="text-xs text-slate-600 leading-relaxed">
-            系統會自動偵測檔案內的「一月 ～ 十二月」工作表，將 A~X 全部 24 個欄位一次載入，並自動同步業代、車型、保險與貸款清單。
+            系統會自動偵測檔案內的「一月 ～ 十二月」工作表，將 A~X 全部欄位一次載入，並自動同步業代、車型、保險與貸款清單。
           </p>
           <label class="flex flex-col items-center justify-center gap-2 p-5 border-2 border-dashed border-blue-300 rounded-xl bg-blue-50/60 hover:bg-blue-50 cursor-pointer transition">
             <i data-lucide="file-up" class="w-7 h-7 text-blue-600"></i>
@@ -724,7 +734,7 @@
             <i data-lucide="download" class="w-4 h-4 text-emerald-600"></i> 1:1 無差別匯出 Excel (.xlsx)
           </h3>
           <p class="text-xs text-slate-600 leading-relaxed">
-            完全保留鳳山所原始 A~X 24 欄位順序與表頭，並自動附帶「保證書簽收明細」與「總結算」工作表。
+            完全保留鳳山所原始 A~X 24 欄位順序（另附「實際業務」互掛欄位），並自動附帶「保證書簽收明細」與「總結算」工作表。
           </p>
           <div class="grid grid-cols-2 gap-2.5">
             <button onclick="exportFullWorkbook('current')"
@@ -959,7 +969,7 @@
           <textarea id="gasScriptPreview" readonly rows="5"
             class="w-full p-2.5 bg-slate-900 text-emerald-300 rounded-xl text-[10px] font-mono outline-none resize-none"></textarea>
           <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
-            <strong>💡 Excel 共用小技巧：</strong>同步完成後，Google 試算表內會自動產生「一月 ～ 十二月」24 欄完整表格！同事直接開 Google 試算表就能查，或按「檔案 → 下載 → Microsoft Excel (.xlsx)」無差別共用。
+            <strong>💡 Excel 共用小技巧：</strong>同步完成後，Google 試算表內會自動產生「一月 ～ 十二月」完整表格！同事直接開 Google 試算表就能查，或按「檔案 → 下載 → Microsoft Excel (.xlsx)」無差別共用。
           </p>
         </div>
       </div>
@@ -985,11 +995,11 @@
     const DEFAULT_ROC_YEAR = 115;
     const MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
 
-    // 1:1 對應原檔 A ~ X 欄表頭
-    const HEADERS_24 = [
+    // 1:1 對應原檔 A ~ X 欄表頭（第 25 欄為互掛紀錄之實際業務）
+    const HEADERS_25 = [
       '業代', '註', '狀態', '車型', '車色', '車主', '企編', '訂單', '車身', '車牌',
       '保險', '保險金額', '購買方式', '貸款公司', 'APP安裝', '保證書', '購別', '來源',
-      '備註', '日期', '交期', '訂金', '入款方式', '是否代匯'
+      '備註', '日期', '交期', '訂金', '入款方式', '是否代匯', '實際業務'
     ];
 
     const DEFAULT_SETTINGS = {
@@ -1006,36 +1016,32 @@
       return data;
     }
 
-    // 依據鳳山所藍圖建置真實風格範例資料
+    // 依據鳳山所藍圖建置範例資料
     function buildSampleData() {
       const data = createEmptyYearData();
-      // 一月
       data[0] = [
-        { uid: 's101', salesRep: '陳媺媐', noteFlag: '問題', status: '新車殘單', model: 'Jimny', color: '灰', owner: '詹宗華', corpCode: 'K2611-14168', orderNo: '1140397', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '介紹', notes: '2026領牌', orderDate: '2025-09-29', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
-        { uid: 's102', salesRep: '蔡威德', noteFlag: '可', status: '已領牌', model: 'Jimny', color: '米', owner: '鄭兆智', corpCode: 'K2611-14232', orderNo: '1140718', vin: '227154', plate: 'CAU-6362', insurance: '富邦產險', insuranceAmt: 24500, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '已繳', buyType: '他牌', source: '來店', notes: '', orderDate: '2025-12-13', deliveryDate: '2026-01-19', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' },
-        { uid: 's103', salesRep: '黃振瑞', noteFlag: '可', status: '已領牌', model: 'Swift', color: '黃灰', owner: '劉鳳儀', corpCode: 'K2611-14246', orderNo: '1140779', vin: '105719', plate: 'CAU-8257', insurance: '國泰產險', insuranceAmt: 18900, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '來店', notes: '', orderDate: '2025-12-28', deliveryDate: '2026-01-12', deposit: 15000, depositMethod: '刷卡', proxyRemit: '' },
-        { uid: 's104', salesRep: '陳冠伶', noteFlag: '可', status: '新車殘單', model: 'Swift', color: '銀', owner: '簡凰如', corpCode: 'K2611-15005', orderNo: '1140785', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '來店', notes: '', orderDate: '2025-12-29', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
-        { uid: 's105', salesRep: '蔡威德', noteFlag: '領牌車', status: '領牌車', model: 'Carry', color: '白', owner: '大發五金行', corpCode: 'K2611-15008', orderNo: '1140788', vin: '271009', plate: 'CAU-9910', insurance: '第三人', insuranceAmt: 8200, payMethod: '現金', loanComp: '', appInstalled: '已安裝', warranty: '已繳', buyType: '本牌', source: '介紹', notes: '領牌業績車', orderDate: '2026-01-15', deliveryDate: '2026-01-24', deposit: 20000, depositMethod: '匯款', proxyRemit: '否' }
+        { uid: 's101', salesRep: '陳媺媐', actualSalesRep: '', noteFlag: '問題', status: '新車殘單', model: 'Jimny', color: '灰', owner: '詹宗華', corpCode: 'K2611-14168', orderNo: '1140397', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '介紹', notes: '2026領牌', orderDate: '2025-09-29', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
+        { uid: 's102', salesRep: '蔡威德', actualSalesRep: '', noteFlag: '可', status: '已領牌', model: 'Jimny', color: '米', owner: '鄭兆智', corpCode: 'K2611-14232', orderNo: '1140718', vin: '227154', plate: 'CAU-6362', insurance: '富邦產險', insuranceAmt: 24500, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '已繳', buyType: '他牌', source: '來店', notes: '', orderDate: '2025-12-13', deliveryDate: '2026-01-19', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' },
+        { uid: 's103', salesRep: '黃振瑞', actualSalesRep: '', noteFlag: '可', status: '已領牌', model: 'Swift', color: '黃灰', owner: '劉鳳儀', corpCode: 'K2611-14246', orderNo: '1140779', vin: '105719', plate: 'CAU-8257', insurance: '國泰產險', insuranceAmt: 18900, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '來店', notes: '', orderDate: '2025-12-28', deliveryDate: '2026-01-12', deposit: 15000, depositMethod: '刷卡', proxyRemit: '' },
+        { uid: 's104', salesRep: '陳冠伶', actualSalesRep: '', noteFlag: '可', status: '新車殘單', model: 'Swift', color: '銀', owner: '簡凰如', corpCode: 'K2611-15005', orderNo: '1140785', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '來店', notes: '', orderDate: '2025-12-29', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
+        { uid: 's105', salesRep: '蔡威德', actualSalesRep: '', noteFlag: '領牌車', status: '領牌車', model: 'Carry', color: '白', owner: '大發五金行', corpCode: 'K2611-15008', orderNo: '1140788', vin: '271009', plate: 'CAU-9910', insurance: '第三人', insuranceAmt: 8200, payMethod: '現金', loanComp: '', appInstalled: '已安裝', warranty: '已繳', buyType: '本牌', source: '介紹', notes: '領牌業績車', orderDate: '2026-01-15', deliveryDate: '2026-01-24', deposit: 20000, depositMethod: '匯款', proxyRemit: '否' }
       ];
-      // 二月
       data[1] = [
-        { uid: 's201', salesRep: '陳冠伶', noteFlag: '可', status: '已領牌', model: 'Swift', color: '銀', owner: '簡凰如', corpCode: 'K2611-15005', orderNo: '1140785', vin: '105815', plate: 'CCD-2219', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '首購', source: '來店', notes: '', orderDate: '2025-12-29', deliveryDate: '2026-02-06', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
-        { uid: 's202', salesRep: '陳媺媐', noteFlag: '可', status: '已領牌', model: 'Swift', color: '黃灰', owner: '雅丞貿易', corpCode: 'K2611-15009', orderNo: '1140790', vin: '105807', plate: 'CCE-5022', insurance: '富邦產險', insuranceAmt: 42621, payMethod: '分期', loanComp: '台新', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '介紹', notes: '', orderDate: '2026-01-11', deliveryDate: '2026-02-05', deposit: 10000, depositMethod: '現金', proxyRemit: '是' },
-        { uid: 's203', salesRep: '陳媺媐', noteFlag: '可', status: '已領牌', model: 'Swift', color: '銀', owner: '張馨云', corpCode: 'K2611-15015', orderNo: '1140782', vin: '106091', plate: 'CCE-5025', insurance: '強制', insuranceAmt: 40000, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '已繳', buyType: '本牌', source: '介紹', notes: '', orderDate: '2026-01-21', deliveryDate: '2026-02-05', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' }
+        { uid: 's201', salesRep: '陳冠伶', actualSalesRep: '', noteFlag: '可', status: '已領牌', model: 'Swift', color: '銀', owner: '簡凰如', corpCode: 'K2611-15005', orderNo: '1140785', vin: '105815', plate: 'CCD-2219', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '首購', source: '來店', notes: '', orderDate: '2025-12-29', deliveryDate: '2026-02-06', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
+        { uid: 's202', salesRep: '陳媺媐', actualSalesRep: '', noteFlag: '可', status: '已領牌', model: 'Swift', color: '黃灰', owner: '雅丞貿易', corpCode: 'K2611-15009', orderNo: '1140790', vin: '105807', plate: 'CCE-5022', insurance: '富邦產險', insuranceAmt: 42621, payMethod: '分期', loanComp: '台新', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '介紹', notes: '', orderDate: '2026-01-11', deliveryDate: '2026-02-05', deposit: 10000, depositMethod: '現金', proxyRemit: '是' },
+        { uid: 's203', salesRep: '陳媺媐', actualSalesRep: '', noteFlag: '可', status: '已領牌', model: 'Swift', color: '銀', owner: '張馨云', corpCode: 'K2611-15015', orderNo: '1140782', vin: '106091', plate: 'CCE-5025', insurance: '強制', insuranceAmt: 40000, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '已繳', buyType: '本牌', source: '介紹', notes: '', orderDate: '2026-01-21', deliveryDate: '2026-02-05', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' }
       ];
-      // 三月
       data[2] = [
-        { uid: 's301', salesRep: '陳媺媐', noteFlag: '退', status: '退購', model: 'Jimny', color: '灰', owner: '詹宗華', corpCode: 'K2611-14168', orderNo: '1140397', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '介紹', notes: '2026領牌', orderDate: '2025-09-29', deliveryDate: '2026-03-30', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
-        { uid: 's302', salesRep: '黃振瑞', noteFlag: '可', status: '已領牌', model: 'Swift', color: '白', owner: '羅秀麗', corpCode: 'K2611-15036', orderNo: '1140793', vin: '106304', plate: 'CCE-8291', insurance: '乙式', insuranceAmt: 36000, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '本牌', source: '續購', notes: '', orderDate: '2026-02-23', deliveryDate: '2026-03-20', deposit: 10000, depositMethod: '刷卡', proxyRemit: '' }
+        { uid: 's301', salesRep: '陳媺媐', actualSalesRep: '', noteFlag: '退', status: '退購', model: 'Jimny', color: '灰', owner: '詹宗華', corpCode: 'K2611-14168', orderNo: '1140397', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '', loanComp: '', appInstalled: '', warranty: '', buyType: '首購', source: '介紹', notes: '2026領牌', orderDate: '2025-09-29', deliveryDate: '2026-03-30', deposit: 10000, depositMethod: '現金', proxyRemit: '' },
+        { uid: 's302', salesRep: '黃振瑞', actualSalesRep: '', noteFlag: '可', status: '已領牌', model: 'Swift', color: '白', owner: '羅秀麗', corpCode: 'K2611-15036', orderNo: '1140793', vin: '106304', plate: 'CCE-8291', insurance: '乙式', insuranceAmt: 36000, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '本牌', source: '續購', notes: '', orderDate: '2026-02-23', deliveryDate: '2026-03-20', deposit: 10000, depositMethod: '刷卡', proxyRemit: '' }
       ];
-      // 四月
       data[3] = [
-        { uid: 's401', salesRep: '陳媺媐', noteFlag: '問題', status: '新車殘單', model: 'Carry', color: '白', owner: '陳文山', corpCode: 'K2611-15016', orderNo: '1140828', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '分期', loanComp: '中租', appInstalled: '', warranty: '', buyType: '首購', source: '來店', notes: '待補財力證明', orderDate: '2026-01-24', deliveryDate: '', deposit: 0, depositMethod: '全貸', proxyRemit: '' },
-        { uid: 's402', salesRep: '蔡威德', noteFlag: '退', status: '退購', model: 'Jimny', color: '灰', owner: '蔡威德(退)', corpCode: 'K2611-15047', orderNo: '1140965', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '他牌', source: '來店', notes: '', orderDate: '2026-03-13', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '否' },
-        { uid: 's403', salesRep: '黃振瑞', noteFlag: '待配車', status: '新車殘單', model: 'SC2', color: '灰', owner: '林美伶', corpCode: 'K2611-15048', orderNo: '1140834', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '他牌', source: '網路', notes: '', orderDate: '2026-03-14', deliveryDate: '', deposit: 10000, depositMethod: '刷卡', proxyRemit: '' },
-        { uid: 's404', salesRep: '陳冠伶', noteFlag: '可', status: '已領牌', model: 'Carry', color: '銀', owner: '長景水產', corpCode: 'K2611-15056', orderNo: '1140969', vin: '272422', plate: 'CEE-0381', insurance: '第三人', insuranceAmt: 12800, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '介紹', notes: '', orderDate: '2026-03-24', deliveryDate: '2026-04-17', deposit: 10000, depositMethod: '現金', proxyRemit: '否' },
-        { uid: 's405', salesRep: '黃煒森', noteFlag: '可', status: '訂單', model: 'Swift', color: '藍黑', owner: '王明德', corpCode: 'K2611-15071', orderNo: '1141002', vin: '106511', plate: '', insurance: '富邦產險', insuranceAmt: 26500, payMethod: '分期', loanComp: '和潤', appInstalled: '未安裝', warranty: '未繳', buyType: '首購', source: '來店', notes: '已配車待領牌', orderDate: '2026-04-08', deliveryDate: '2026-04-28', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' },
-        { uid: 's406', salesRep: '黃振瑞', noteFlag: '領牌車', status: '領牌車', model: 'Jimny', color: '白', owner: '鳳山領牌車#1', corpCode: 'K2611-15088', orderNo: '1141020', vin: '229801', plate: 'CEE-7712', insurance: '強制', insuranceAmt: 3200, payMethod: '現金', loanComp: '', appInstalled: '已安裝', warranty: '已繳', buyType: '本牌', source: '來店', notes: '公司領牌車', orderDate: '2026-04-12', deliveryDate: '2026-04-20', deposit: 10000, depositMethod: '匯款', proxyRemit: '否' }
+        { uid: 's401', salesRep: '陳媺媐', actualSalesRep: '', noteFlag: '問題', status: '新車殘單', model: 'Carry', color: '白', owner: '陳文山', corpCode: 'K2611-15016', orderNo: '1140828', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '分期', loanComp: '中租', appInstalled: '', warranty: '', buyType: '首購', source: '來店', notes: '待補財力證明', orderDate: '2026-01-24', deliveryDate: '', deposit: 0, depositMethod: '全貸', proxyRemit: '' },
+        { uid: 's402', salesRep: '蔡威德', actualSalesRep: '', noteFlag: '退', status: '退購', model: 'Jimny', color: '灰', owner: '蔡威德(退)', corpCode: 'K2611-15047', orderNo: '1140965', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '他牌', source: '來店', notes: '', orderDate: '2026-03-13', deliveryDate: '', deposit: 10000, depositMethod: '現金', proxyRemit: '否' },
+        { uid: 's403', salesRep: '黃振瑞', actualSalesRep: '', noteFlag: '待配車', status: '新車殘單', model: 'SC2', color: '灰', owner: '林美伶', corpCode: 'K2611-15048', orderNo: '1140834', vin: '', plate: '', insurance: '', insuranceAmt: 0, payMethod: '現金', loanComp: '', appInstalled: '', warranty: '', buyType: '他牌', source: '網路', notes: '', orderDate: '2026-03-14', deliveryDate: '', deposit: 10000, depositMethod: '刷卡', proxyRemit: '' },
+        { uid: 's404', salesRep: '陳冠伶', actualSalesRep: '', noteFlag: '可', status: '已領牌', model: 'Carry', color: '銀', owner: '長景水產', corpCode: 'K2611-15056', orderNo: '1140969', vin: '272422', plate: 'CEE-0381', insurance: '第三人', insuranceAmt: 12800, payMethod: '現金', loanComp: '', appInstalled: '未安裝', warranty: '未繳', buyType: '他牌', source: '介紹', notes: '', orderDate: '2026-03-24', deliveryDate: '2026-04-17', deposit: 10000, depositMethod: '現金', proxyRemit: '否' },
+        { uid: 's405', salesRep: '黃煒森', actualSalesRep: '黃振瑞', noteFlag: '已配車', status: '訂單', model: 'Swift', color: '藍黑', owner: '王明德', corpCode: 'K2611-15071', orderNo: '1141002', vin: '106511', plate: '', insurance: '富邦產險', insuranceAmt: 26500, payMethod: '分期', loanComp: '和潤', appInstalled: '未安裝', warranty: '未繳', buyType: '首購', source: '來店', notes: '已配車待領牌', orderDate: '2026-04-08', deliveryDate: '2026-04-28', deposit: 10000, depositMethod: '刷卡', proxyRemit: '否' },
+        { uid: 's406', salesRep: '黃振瑞', actualSalesRep: '', noteFlag: '領牌車', status: '領牌車', model: 'Jimny', color: '白', owner: '鳳山領牌車#1', corpCode: 'K2611-15088', orderNo: '1141020', vin: '229801', plate: 'CEE-7712', insurance: '強制', insuranceAmt: 3200, payMethod: '現金', loanComp: '', appInstalled: '已安裝', warranty: '已繳', buyType: '本牌', source: '來店', notes: '公司領牌車', orderDate: '2026-04-12', deliveryDate: '2026-04-20', deposit: 10000, depositMethod: '匯款', proxyRemit: '否' }
       ];
       return data;
     }
@@ -1050,7 +1056,7 @@
     let cloudConfig = { url: '', autoSync: false, lastSync: '' };
 
     let currentMainTab = 'orders';
-    let currentMonthIdx = 3; // 預設顯示四月
+    let currentMonthIdx = 3; // 預設四月
     let viewMode = 'card';   // 'card' | 'table'
     let activeStatFilter = null;     // null | 'canPlate' | 'plated' | 'waitAlloc' | 'allocated' | 'cancelled' | 'issue'
     let activeCategoryFilter = null; // null | 'new' | 'plateCar'
@@ -1067,9 +1073,7 @@
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
           window.lucide.createIcons();
         }
-      } catch (e) {
-        // 忽略圖示庫載入延遲
-      }
+      } catch (e) {}
     }
 
     function escapeHtml(str) {
@@ -1098,23 +1102,16 @@
       if (!str) return null;
       const s = String(str).trim();
       if (!s) return null;
-      // YYYY-MM-DD
       const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-      if (iso) {
-        return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
-      }
-      // MM/DD/YY (e.g. 1/24/26)
+      if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
       const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
       if (us) {
         let y = Number(us[3]);
         if (y < 100) y += 2000;
         return new Date(y, Number(us[1]) - 1, Number(us[2]));
       }
-      // M月D日
       const zh = s.match(/^(\d{1,2})月(\d{1,2})日$/);
-      if (zh) {
-        return new Date(getWesternYear(), Number(zh[1]) - 1, Number(zh[2]));
-      }
+      if (zh) return new Date(getWesternYear(), Number(zh[1]) - 1, Number(zh[2]));
       const d = new Date(s);
       return isNaN(d.getTime()) ? null : d;
     }
@@ -1122,13 +1119,9 @@
     function toIsoDateStr(val, fallbackYear) {
       if (val === null || val === undefined || val === '') return '';
       if (typeof val === 'number' && val > 20000 && val < 80000) {
-        // Excel serial date
         const epoch = new Date(Date.UTC(1899, 11, 30));
         const d = new Date(epoch.getTime() + val * 86400000);
-        const y = d.getUTCFullYear();
-        const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-        const day = String(d.getUTCDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
+        return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
       }
       const s = String(val).trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -1148,19 +1141,20 @@
       return `${d.getMonth() + 1}/${d.getDate()}`;
     }
 
-    // 判斷是否屬於當月新收單 (復刻 Y4 公式)
     function isOrderInMonth(order, monthIdx, westernYear) {
       const d = parseDateSafe(order.orderDate);
       if (!d) return false;
       return d.getFullYear() === westernYear && d.getMonth() === monthIdx;
     }
 
-    // 判斷新車 vs 領牌車
     function isPlateCar(o) {
       return o.status === '領牌車' || o.noteFlag === '領牌車';
     }
 
-    // 6 大核心狀態指標分類判斷
+    function isSwappedDeal(o) {
+      return Boolean(o.actualSalesRep && String(o.actualSalesRep).trim() !== '' && o.actualSalesRep !== o.salesRep);
+    }
+
     function isCancelled(o) {
       return o.status === '退購' || o.noteFlag === '退';
     }
@@ -1209,11 +1203,34 @@
       return s;
     }
 
+    function getStatusBadgeClass(status) {
+      switch (status) {
+        case '已領牌': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        case '領牌車': return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        case '訂單': return 'bg-blue-50 text-blue-700 border-blue-200';
+        case '新車殘單': return 'bg-amber-50 text-amber-800 border-amber-200';
+        case '退購': return 'bg-slate-100 text-slate-500 border-slate-200 line-through';
+        default: return 'bg-slate-50 text-slate-600 border-slate-200';
+      }
+    }
+
+    function getNoteFlagBadgeClass(flag) {
+      switch (flag) {
+        case '可': return 'bg-cyan-100 text-cyan-800';
+        case '已配車': return 'bg-blue-100 text-blue-800';
+        case '待配車': return 'bg-amber-100 text-amber-800';
+        case '問題':
+        case '不可': return 'bg-rose-100 text-rose-800';
+        case '領牌車': return 'bg-indigo-100 text-indigo-800';
+        case '退': return 'bg-slate-200 text-slate-600';
+        default: return 'bg-slate-100 text-slate-500';
+      }
+    }
+
     // ==========================================
     // 4. 資料載入與儲存 (含多年度封存 & 雲端自動觸發)
     // ==========================================
     function loadAllData() {
-      // 載入設定
       try {
         const s = localStorage.getItem(STORAGE_KEYS.SETTINGS);
         settings = s ? JSON.parse(s) : JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
@@ -1226,19 +1243,16 @@
       if (!Array.isArray(settings.loanBanks)) settings.loanBanks = [...DEFAULT_SETTINGS.loanBanks];
       if (!settings.adminPassword) settings.adminPassword = '8888';
 
-      // 載入雲端設定
       try {
         const c = localStorage.getItem(STORAGE_KEYS.CLOUD);
         if (c) cloudConfig = { ...cloudConfig, ...JSON.parse(c) };
       } catch {}
 
-      // 載入多年度資料
       try {
         const multiStr = localStorage.getItem(STORAGE_KEYS.MULTI_DATA);
         if (multiStr) {
           yearlyData = JSON.parse(multiStr);
         } else {
-          // 嘗試升級舊版單一年度資料
           const oldStr = localStorage.getItem(STORAGE_KEYS.DATA);
           yearlyData = {};
           yearlyData[DEFAULT_ROC_YEAR] = oldStr ? JSON.parse(oldStr) : buildSampleData();
@@ -1298,7 +1312,7 @@
 
     function handleYearChange(val) {
       if (val === '__NEW__') {
-        renderYearSelector(); // 先恢復顯示原年度
+        renderYearSelector();
         openNewYearModal();
         return;
       }
@@ -1348,8 +1362,7 @@
       let carried = 0;
 
       if (document.getElementById('chkCarryOverDec').checked && yearlyData[prevYear] && Array.isArray(yearlyData[prevYear][11])) {
-        const decOrders = yearlyData[prevYear][11];
-        decOrders.forEach(o => {
+        yearlyData[prevYear][11].forEach(o => {
           if (!isPlated(o) && !isCancelled(o)) {
             newData[0].push({ ...o, uid: generateUid(), status: '新車殘單' });
             carried++;
@@ -1466,11 +1479,13 @@
       const modelSet = new Set(settings.carModels);
       list.forEach(o => {
         if (o.salesRep) salesSet.add(o.salesRep);
+        if (o.actualSalesRep) salesSet.add(o.actualSalesRep);
         if (o.model) modelSet.add(o.model);
       });
 
       document.getElementById('filterSales').innerHTML =
         `<option value="">全部業代</option>` +
+        `<option value="__SWAPPED__">⚡ 僅顯示互掛案件</option>` +
         Array.from(salesSet).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
 
       document.getElementById('filterModel').innerHTML =
@@ -1551,13 +1566,15 @@
 
       // 連動業代/車型計算 6 大統計
       const scopedForTopStats = monthOrders.filter(o => {
-        if (fSales && o.salesRep !== fSales) return false;
+        if (fSales === '__SWAPPED__' && !isSwappedDeal(o)) return false;
+        if (fSales && fSales !== '__SWAPPED__' && o.salesRep !== fSales && o.actualSalesRep !== fSales) return false;
         if (fModel && o.model !== fModel) return false;
         return true;
       });
 
       const stats6 = computeSixStats(scopedForTopStats);
-      const scopeLabel = [fSales, fModel].filter(Boolean).join(' · ');
+      const salesScopeLabel = fSales === '__SWAPPED__' ? '僅互掛案件' : fSales;
+      const scopeLabel = [salesScopeLabel, fModel].filter(Boolean).join(' · ');
       document.getElementById('statusStatsTitle').textContent =
         `${currentRocYear}年 ${MONTHS[currentMonthIdx]} 領牌與配車統計${scopeLabel ? ` (${scopeLabel})` : ''}`;
 
@@ -1588,7 +1605,11 @@
       }).join('');
 
       // 各車型統計表（新車 vs 領牌車分開計算 + 總計）
-      const scopedBySales = monthOrders.filter(o => !fSales || o.salesRep === fSales);
+      const scopedBySales = monthOrders.filter(o => {
+        if (fSales === '__SWAPPED__') return isSwappedDeal(o);
+        if (fSales) return o.salesRep === fSales || o.actualSalesRep === fSales;
+        return true;
+      });
       renderModelBreakdownTable(scopedBySales);
 
       // 輔助 KPI (Y4 當月新收 / Y6 保險總額 / 待追保證書)
@@ -1622,7 +1643,7 @@
         </div>
       `;
 
-      // 車型透視快篩條 (復刻 Z~AD 欄 FILTER)
+      // 車型透視快篩條
       const pivotBar = document.getElementById('modelPivotBar');
       if (fModel) {
         const mList = monthOrders.filter(o => o.model === fModel);
@@ -1655,7 +1676,8 @@
 
       // 執行全部篩選條件
       const filtered = monthOrders.filter(o => {
-        if (fSales && o.salesRep !== fSales) return false;
+        if (fSales === '__SWAPPED__' && !isSwappedDeal(o)) return false;
+        if (fSales && fSales !== '__SWAPPED__' && o.salesRep !== fSales && o.actualSalesRep !== fSales) return false;
         if (fModel && o.model !== fModel) return false;
         if (fStatus && o.status !== fStatus) return false;
         if (fNote && o.noteFlag !== fNote) return false;
@@ -1663,7 +1685,10 @@
         if (activeCategoryFilter === 'plateCar' && !isPlateCar(o)) return false;
         if (!matchStatFilter(o, activeStatFilter)) return false;
         if (searchQ) {
-          const hay = [o.owner, o.salesRep, o.noteFlag, o.status, o.model, o.color, o.corpCode, o.orderNo, o.vin, o.plate, o.insurance, o.loanComp, o.notes].join(' ').toLowerCase();
+          const hay = [
+            o.owner, o.salesRep, o.actualSalesRep, isSwappedDeal(o) ? '互掛' : '',
+            o.noteFlag, o.status, o.model, o.color, o.corpCode, o.orderNo, o.vin, o.plate, o.insurance, o.loanComp, o.notes
+          ].join(' ').toLowerCase();
           if (!hay.includes(searchQ)) return false;
         }
         return true;
@@ -1739,121 +1764,96 @@
       };
 
       let html = '';
-      // 新車區塊
-      const newRows = groupByModel(newCars);
-      html += `<tr class="bg-blue-50/70"><td colspan="7" class="px-2.5 py-1 text-[10px] font-extrabold text-blue-800 tracking-wider">【新車】各車型統計</td></tr>`;
-      if (newRows.length) {
-        newRows.forEach(r => { html += renderRow(r.model, r.stats, 'new', r.model); });
-      } else {
-        html += `<tr><td colspan="7" class="px-2.5 py-2 text-center text-slate-400">本月尚無新車訂單</td></tr>`;
-      }
-      html += renderRow('新車小計', computeSixStats(newCars), 'new', null, 'bg-blue-50/40 border-t border-blue-200', 'font-extrabold text-blue-900');
 
-      // 領牌車區塊
-      const plateRows = groupByModel(plateCars);
-      html += `<tr class="bg-purple-50/70"><td colspan="7" class="px-2.5 py-1 text-[10px] font-extrabold text-purple-800 tracking-wider">【領牌車】各車型統計</td></tr>`;
-      if (plateRows.length) {
-        plateRows.forEach(r => { html += renderRow(r.model, r.stats, 'plateCar', r.model); });
+      // 區塊 A: 新車
+      html += `<tr class="bg-blue-50/70"><td colspan="7" class="px-2.5 py-1 text-[10px] font-extrabold text-blue-800 tracking-wide">🚗 新車（不含領牌車）</td></tr>`;
+      const newGroups = groupByModel(newCars);
+      if (newGroups.length === 0) {
+        html += `<tr class="bg-white"><td colspan="7" class="px-2.5 py-2 text-center text-slate-400 text-[11px]">本月尚無新車訂單</td></tr>`;
       } else {
-        html += `<tr><td colspan="7" class="px-2.5 py-2 text-center text-slate-400">本月尚無領牌車</td></tr>`;
+        newGroups.forEach(g => { html += renderRow(g.model, g.stats, 'new', g.model); });
       }
-      html += renderRow('領牌車小計', computeSixStats(plateCars), 'plateCar', null, 'bg-purple-50/40 border-t border-purple-200', 'font-extrabold text-purple-900');
+      html += renderRow('新車小計', computeSixStats(newCars), 'new', null, 'bg-blue-50/40 font-bold border-t border-blue-100', 'font-extrabold text-blue-900');
 
-      // 總計
-      html += renderRow('總計 (新車+領牌車)', computeSixStats(list), null, null, 'bg-slate-800 text-white', 'font-extrabold text-amber-300');
+      // 區塊 B: 領牌車
+      html += `<tr class="bg-indigo-50/70"><td colspan="7" class="px-2.5 py-1 text-[10px] font-extrabold text-indigo-800 tracking-wide">🏷️ 領牌車（獨立計算）</td></tr>`;
+      const plateGroups = groupByModel(plateCars);
+      if (plateGroups.length === 0) {
+        html += `<tr class="bg-white"><td colspan="7" class="px-2.5 py-2 text-center text-slate-400 text-[11px]">本月尚無領牌車</td></tr>`;
+      } else {
+        plateGroups.forEach(g => { html += renderRow(g.model, g.stats, 'plateCar', g.model); });
+      }
+      html += renderRow('領牌車小計', computeSixStats(plateCars), 'plateCar', null, 'bg-indigo-50/40 font-bold border-t border-indigo-100', 'font-extrabold text-indigo-900');
+
+      // 區塊 C: 總計
+      html += renderRow('總計 (新車+領牌車)', computeSixStats(list), null, null, 'bg-slate-900 text-white font-extrabold', 'font-extrabold text-amber-300');
 
       tbody.innerHTML = html;
     }
 
-    function getStatusBadgeClass(status) {
-      switch (status) {
-        case '已領牌': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-        case '領牌車': return 'bg-purple-100 text-purple-800 border-purple-200';
-        case '新車殘單': return 'bg-amber-100 text-amber-800 border-amber-200';
-        case '退購': return 'bg-slate-200 text-slate-600 border-slate-300 line-through';
-        default: return 'bg-blue-100 text-blue-800 border-blue-200';
-      }
-    }
-
-    function getNoteFlagBadgeClass(flag) {
-      switch (flag) {
-        case '可': return 'bg-cyan-100 text-cyan-800';
-        case '待配車': return 'bg-amber-100 text-amber-800';
-        case '已配車': return 'bg-blue-100 text-blue-800';
-        case '問題':
-        case '不可': return 'bg-rose-100 text-rose-800';
-        case '領牌車': return 'bg-purple-100 text-purple-800';
-        case '退': return 'bg-slate-200 text-slate-600';
-        default: return 'bg-slate-100 text-slate-500';
-      }
-    }
-
     function renderOrderCards(list) {
-      const container = document.getElementById('cardViewContainer');
-      container.innerHTML = list.map(o => {
-        const statusCls = getStatusBadgeClass(o.status);
-        const flagCls = getNoteFlagBadgeClass(o.noteFlag);
-        return `
-          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 hover:border-blue-300 transition space-y-2.5">
-            <!-- 卡片頂列 -->
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center flex-wrap gap-1.5">
-                  <span class="text-sm font-extrabold text-slate-900">${escapeHtml(o.owner || '(未填車主)')}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${statusCls}">${escapeHtml(o.status || '訂單')}</span>
-                  ${o.noteFlag ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${flagCls}">註:${escapeHtml(o.noteFlag)}</span>` : ''}
-                </div>
-                <div class="text-xs text-slate-600 mt-1 flex items-center flex-wrap gap-x-2 gap-y-0.5">
-                  <span class="font-bold text-blue-700">${escapeHtml(o.model || '-')}</span>
-                  <span>${escapeHtml(o.color || '-')}</span>
-                  <span class="text-slate-300">|</span>
-                  <span>業代：<strong>${escapeHtml(o.salesRep || '-')}</strong></span>
-                </div>
+      const box = document.getElementById('cardViewContainer');
+      box.innerHTML = list.map(o => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 space-y-2.5 hover:border-blue-300 transition">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center flex-wrap gap-1.5">
+                <span class="text-sm font-extrabold text-slate-900">${escapeHtml(o.owner || '(未填車主)')}</span>
+                <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status || '訂單')}</span>
+                ${o.noteFlag ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${getNoteFlagBadgeClass(o.noteFlag)}">${escapeHtml(o.noteFlag)}</span>` : ''}
               </div>
-              <button onclick="openOrderModal('${o.uid}')"
-                class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-xs font-bold flex items-center gap-1 transition">
-                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> 編輯
+              <div class="text-xs text-slate-600 mt-1 flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                <span class="font-bold text-blue-700">${escapeHtml(o.model || '-')}</span>
+                <span>${escapeHtml(o.color || '-')}</span>
+                <span class="text-slate-300">|</span>
+                <span>業代：<strong>${escapeHtml(o.salesRep || '-')}</strong></span>
+                ${isSwappedDeal(o) ? `<span class="px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10px] font-bold">互掛 · 實際:${escapeHtml(o.actualSalesRep)}</span>` : ''}
+              </div>
+            </div>
+            <button onclick="openOrderModal('${o.uid}')"
+              class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-xs font-bold flex items-center gap-1 transition">
+              <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> 編輯
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-50 rounded-xl p-2 text-[11px]">
+            <div><span class="text-slate-400">企編/訂單：</span><span class="font-mono font-medium text-slate-700">${escapeHtml(o.corpCode || o.orderNo || '-')}</span></div>
+            <div><span class="text-slate-400">車身：</span><span class="font-mono font-bold ${o.vin ? 'text-blue-700' : 'text-amber-600'}">${escapeHtml(o.vin || '待配車')}</span></div>
+            <div><span class="text-slate-400">車牌：</span><span class="font-mono font-bold ${o.plate ? 'text-emerald-700' : 'text-slate-400'}">${escapeHtml(o.plate || '未領牌')}</span></div>
+            <div><span class="text-slate-400">付款：</span><span class="font-medium text-slate-700">${escapeHtml(o.payMethod || '-')}${o.loanComp ? ` (${escapeHtml(o.loanComp)})` : ''}</span></div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+            <div class="flex flex-wrap items-center gap-1.5 text-slate-500">
+              ${o.insurance || o.insuranceAmt ? `<span class="px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 font-semibold">保:${escapeHtml(o.insurance || '有')} $${formatMoney(o.insuranceAmt)}</span>` : ''}
+              <span>收單 ${formatShortDate(o.orderDate)}</span>
+              ${o.deliveryDate ? `<span>· 交期 ${formatShortDate(o.deliveryDate)}</span>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="quickToggleField('${o.uid}', 'warranty', '已繳', '未繳')"
+                class="px-2 py-1 rounded-lg font-bold border transition ${o.warranty === '已繳' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">
+                保書:${o.warranty || '未填'}
+              </button>
+              <button onclick="quickToggleField('${o.uid}', 'appInstalled', '已安裝', '未安裝')"
+                class="px-2 py-1 rounded-lg font-bold border transition ${o.appInstalled === '已安裝' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">
+                APP:${o.appInstalled || '未填'}
               </button>
             </div>
-
-            <!-- 單號 / 車身 / 車牌 / 保險貸款 -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-50 rounded-xl p-2 text-[11px]">
-              <div><span class="text-slate-400">企編/訂單：</span><span class="font-mono font-medium text-slate-700">${escapeHtml(o.corpCode || o.orderNo || '-')}</span></div>
-              <div><span class="text-slate-400">車身：</span><span class="font-mono font-bold ${o.vin ? 'text-blue-700' : 'text-amber-600'}">${escapeHtml(o.vin || '待配車')}</span></div>
-              <div><span class="text-slate-400">車牌：</span><span class="font-mono font-bold ${o.plate ? 'text-emerald-700' : 'text-slate-400'}">${escapeHtml(o.plate || '未領牌')}</span></div>
-              <div><span class="text-slate-400">付款：</span><span class="font-medium text-slate-700">${escapeHtml(o.payMethod || '-')}${o.loanComp ? ` (${escapeHtml(o.loanComp)})` : ''}</span></div>
-            </div>
-
-            <!-- 保險、日期與快捷按鈕 -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
-              <div class="flex flex-wrap items-center gap-1.5 text-slate-500">
-                ${o.insurance || o.insuranceAmt ? `<span class="px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 font-semibold">保:${escapeHtml(o.insurance || '有')} $${formatMoney(o.insuranceAmt)}</span>` : ''}
-                <span>收單 ${formatShortDate(o.orderDate)}</span>
-                ${o.deliveryDate ? `<span>· 交期 ${formatShortDate(o.deliveryDate)}</span>` : ''}
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button onclick="quickToggleField('${o.uid}', 'warranty', '已繳', '未繳')"
-                  class="px-2 py-1 rounded-lg font-bold border transition ${o.warranty === '已繳' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">
-                  保書:${o.warranty || '未填'}
-                </button>
-                <button onclick="quickToggleField('${o.uid}', 'appInstalled', '已安裝', '未安裝')"
-                  class="px-2 py-1 rounded-lg font-bold border transition ${o.appInstalled === '已安裝' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">
-                  APP:${o.appInstalled || '未填'}
-                </button>
-              </div>
-            </div>
-
-            ${o.notes ? `<div class="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-100 rounded-lg px-2.5 py-1.5">備註：${escapeHtml(o.notes)}</div>` : ''}
           </div>
-        `;
-      }).join('');
+
+          ${o.notes ? `<div class="text-[11px] text-amber-800 bg-amber-50/70 border border-amber-100 rounded-lg px-2.5 py-1.5">備註：${escapeHtml(o.notes)}</div>` : ''}
+        </div>
+      `).join('');
     }
 
     function renderOrderTable(list) {
       const tbody = document.getElementById('tableBody');
       tbody.innerHTML = list.map(o => `
         <tr onclick="openOrderModal('${o.uid}')" class="hover:bg-blue-50/50 cursor-pointer transition">
-          <td class="px-2.5 py-2 font-bold text-slate-800 sticky left-0 bg-white border-r border-slate-100">${escapeHtml(o.salesRep)}</td>
+          <td class="px-2.5 py-2 font-bold text-slate-800 sticky left-0 bg-white border-r border-slate-100">
+            <div>${escapeHtml(o.salesRep)}</div>
+            ${isSwappedDeal(o) ? `<div class="text-[10px] font-bold text-indigo-600">實:${escapeHtml(o.actualSalesRep)}</div>` : ''}
+          </td>
           <td class="px-2.5 py-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${getNoteFlagBadgeClass(o.noteFlag)}">${escapeHtml(o.noteFlag)}</span></td>
           <td class="px-2.5 py-2"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
           <td class="px-2.5 py-2 font-bold text-blue-700">${escapeHtml(o.model)}</td>
@@ -1877,111 +1877,110 @@
           <td class="px-2.5 py-2 text-right font-mono">${o.deposit ? formatMoney(o.deposit) : ''}</td>
           <td class="px-2.5 py-2">${escapeHtml(o.depositMethod)}</td>
           <td class="px-2.5 py-2">${escapeHtml(o.proxyRemit)}</td>
+          <td class="px-2.5 py-2 font-bold text-indigo-700">${isSwappedDeal(o) ? escapeHtml(o.actualSalesRep) : '<span class="text-slate-300 font-normal">-</span>'}</td>
         </tr>
       `).join('');
     }
 
-    function quickToggleField(uid, field, valA, valB, monthIdxOverride = null) {
-      const mIdx = monthIdxOverride !== null ? monthIdxOverride : currentMonthIdx;
-      const item = (monthlyData[mIdx] || []).find(o => o.uid === uid);
+    function quickToggleField(uid, field, onVal, offVal, explicitMonthIdx = null) {
+      const mIdx = explicitMonthIdx !== null ? explicitMonthIdx : currentMonthIdx;
+      const list = monthlyData[mIdx] || [];
+      const item = list.find(o => o.uid === uid);
       if (!item) return;
-      item[field] = item[field] === valA ? valB : valA;
+      item[field] = (item[field] === onVal) ? offVal : onVal;
       saveData();
       renderCurrentTab();
-      showToast(`已更新 ${item.owner}：${item[field]}`, 'success');
+      showToast(`已更新 ${item.owner} 為「${item[field]}」`, 'success');
     }
 
     // ==========================================
-    // 8. TAB 2: 業代週期 / 補單追蹤 (26日~25日)
+    // 8. TAB 2: 業代收單週期與補單追蹤 (26日~25日)
     // ==========================================
     function renderCycleView() {
-      const mIdx = currentMonthIdx;
       const wYear = getWesternYear();
-      const targetDays = Number(document.getElementById('cycleTargetDays').value) || 7;
+      const targetDays = Number(document.getElementById('cycleTargetDays').value || 7);
+      const list = monthlyData[currentMonthIdx] || [];
 
-      // 週期：上月 25 日(不含) ~ 本月 25 日(含)
-      const startExclusive = new Date(wYear, mIdx - 1, 25, 23, 59, 59);
-      const baseDate = new Date(wYear, mIdx - 1, 25);
-      const endInclusive = new Date(wYear, mIdx, 25, 23, 59, 59);
+      const startDate = new Date(wYear, currentMonthIdx - 1, 25); // > 上月25日 (即26日起)
+      const endDate = new Date(wYear, currentMonthIdx, 25);       // <= 本月25日
+      const nextDay = new Date(wYear, currentMonthIdx - 1, 26);
 
-      document.getElementById('cycleMonthTitle').textContent = `${currentRocYear}年 ${MONTHS[mIdx]}`;
+      document.getElementById('cycleMonthTitle').textContent = `${currentRocYear}年 ${MONTHS[currentMonthIdx]}`;
       document.getElementById('cycleRangeDesc').textContent =
-        `計算週期：${startExclusive.getMonth() + 1}/26 ～ ${endInclusive.getMonth() + 1}/25（目標每 ${targetDays} 天 1 單）`;
+        `計算週期：${nextDay.getMonth() + 1}/${nextDay.getDate()} ～ ${endDate.getMonth() + 1}/${endDate.getDate()}（1:1 復刻原檔 AF~AJ 欄公式）`;
 
-      const monthOrders = monthlyData[mIdx] || [];
-      const salesSet = new Set(settings.salesReps);
-      monthOrders.forEach(o => { if (o.salesRep) salesSet.add(o.salesRep); });
-      const salesList = Array.from(salesSet);
+      const reps = Array.from(new Set([...settings.salesReps, ...list.map(o => o.salesRep).filter(Boolean)]));
 
-      const tbody = document.getElementById('cycleTableBody');
-      tbody.innerHTML = salesList.map(rep => {
-        const repOrders = monthOrders.filter(o => o.salesRep === rep);
+      document.getElementById('cycleTableBody').innerHTML = reps.map(rep => {
+        const repOrders = list.filter(o => o.salesRep === rep);
         const cycleOrders = repOrders.filter(o => {
           const d = parseDateSafe(o.orderDate);
-          return d && d > startExclusive && d <= endInclusive;
+          return d && d > startDate && d <= endDate;
         });
-
         const count = cycleOrders.length;
-        const needMore = Math.max(0, Math.ceil(30 / 8) - count); // ROUNDUP(30/8, 0) = 4
         const platedCount = repOrders.filter(o => isPlated(o)).length;
 
         let lastDateStr = '-';
         let diffHtml = `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-bold">本週期未收單</span>`;
 
         if (count > 0) {
-          const maxTs = Math.max(...cycleOrders.map(o => parseDateSafe(o.orderDate).getTime()));
-          const maxD = new Date(maxTs);
+          const maxTime = Math.max(...cycleOrders.map(o => parseDateSafe(o.orderDate).getTime()));
+          const maxD = new Date(maxTime);
           lastDateStr = `${maxD.getMonth() + 1}月${maxD.getDate()}日`;
-          const daysFromBase = Math.round((maxD - baseDate) / 86400000);
+          const daysFromBase = Math.round((maxTime - startDate.getTime()) / 86400000);
           const diff = daysFromBase - ((count - 1) * targetDays);
           if (diff <= 0) {
-            diffHtml = `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold font-mono">${diff} 天 (超前)</span>`;
+            diffHtml = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-bold">${diff} 天 (超前)</span>`;
           } else {
-            diffHtml = `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold font-mono">+${diff} 天 (落後)</span>`;
+            diffHtml = `<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-mono font-bold">+${diff} 天 (落後)</span>`;
           }
         }
 
+        const needMore = Math.max(0, Math.ceil(30 / 8) - count);
         return `
           <tr class="hover:bg-slate-50">
             <td class="px-3 py-2.5 font-bold text-slate-900">${escapeHtml(rep)}</td>
             <td class="px-3 py-2.5 text-center font-mono font-bold text-blue-700">${count}</td>
-            <td class="px-3 py-2.5 text-slate-600">${lastDateStr}</td>
+            <td class="px-3 py-2.5 font-mono text-slate-600">${lastDateStr}</td>
             <td class="px-3 py-2.5 text-center">${diffHtml}</td>
-            <td class="px-3 py-2.5 text-center font-mono font-bold ${needMore > 0 ? 'text-amber-600' : 'text-emerald-600'}">${needMore > 0 ? `需補 ${needMore} 單` : '已達標'}</td>
+            <td class="px-3 py-2.5 text-center font-mono">
+              ${needMore === 0
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs">已達標</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-xs">需補 ${needMore} 單</span>`}
+            </td>
             <td class="px-3 py-2.5 text-center font-mono font-bold text-emerald-700">${platedCount}</td>
           </tr>
         `;
       }).join('');
 
-      // 業代 × 車型矩陣
-      const modelsInMonth = Array.from(new Set(monthOrders.map(o => o.model).filter(Boolean))).sort();
-      const matrixTable = document.getElementById('salesModelMatrixTable');
-      if (modelsInMonth.length === 0) {
-        matrixTable.innerHTML = `<tr><td class="p-4 text-center text-slate-400">本月尚無訂單資料</td></tr>`;
-        return;
+      // 業代 × 車型交叉統計
+      const activeModels = Array.from(new Set(list.map(o => o.model).filter(Boolean))).sort();
+      const matrixTbl = document.getElementById('salesModelMatrixTable');
+      if (activeModels.length === 0) {
+        matrixTbl.innerHTML = `<tr><td class="p-4 text-center text-slate-400">本月尚無訂單資料</td></tr>`;
+      } else {
+        let mHtml = `<thead class="bg-slate-100 text-slate-700 border-b border-slate-200"><tr>
+          <th class="px-2.5 py-2 font-bold">業代 \\ 車型</th>
+          ${activeModels.map(m => `<th class="px-2.5 py-2 font-bold text-center">${escapeHtml(m)}</th>`).join('')}
+          <th class="px-2.5 py-2 font-bold text-center bg-slate-200/70">合計</th>
+        </tr></thead><tbody class="divide-y divide-slate-100">`;
+
+        reps.forEach(rep => {
+          let rowSum = 0;
+          const cells = activeModels.map(m => {
+            const c = list.filter(o => o.salesRep === rep && o.model === m && !isCancelled(o)).length;
+            rowSum += c;
+            return `<td class="px-2.5 py-2 text-center font-mono ${c > 0 ? 'font-bold text-blue-700' : 'text-slate-300'}">${c}</td>`;
+          }).join('');
+          mHtml += `<tr class="hover:bg-slate-50"><td class="px-2.5 py-2 font-bold text-slate-800">${escapeHtml(rep)}</td>${cells}<td class="px-2.5 py-2 text-center font-mono font-extrabold bg-slate-50">${rowSum}</td></tr>`;
+        });
+        mHtml += `</tbody>`;
+        matrixTbl.innerHTML = mHtml;
       }
-
-      let mHtml = `<thead class="bg-slate-100 text-slate-700 border-b border-slate-200"><tr>
-        <th class="px-3 py-2 font-bold">業代 \\ 車型</th>
-        ${modelsInMonth.map(m => `<th class="px-2.5 py-2 font-bold text-center">${escapeHtml(m)}</th>`).join('')}
-        <th class="px-3 py-2 font-bold text-center bg-blue-50 text-blue-800">小計</th>
-      </tr></thead><tbody class="divide-y divide-slate-100">`;
-
-      salesList.forEach(rep => {
-        let rowTotal = 0;
-        const cells = modelsInMonth.map(m => {
-          const c = monthOrders.filter(o => o.salesRep === rep && o.model === m && !isCancelled(o)).length;
-          rowTotal += c;
-          return `<td class="px-2.5 py-2 text-center font-mono ${c > 0 ? 'font-bold text-slate-800' : 'text-slate-300'}">${c}</td>`;
-        }).join('');
-        mHtml += `<tr><td class="px-3 py-2 font-bold text-slate-800">${escapeHtml(rep)}</td>${cells}<td class="px-3 py-2 text-center font-mono font-bold bg-blue-50/50 text-blue-800">${rowTotal}</td></tr>`;
-      });
-      mHtml += `</tbody>`;
-      matrixTable.innerHTML = mHtml;
     }
 
     // ==========================================
-    // 9. TAB 3: 保證書簽收明細 & APP 追蹤
+    // 9. TAB 3: 保證書簽收明細 & APP 安裝追蹤
     // ==========================================
     function setWarrantyFilter(mode) {
       warrantyFilterMode = mode;
@@ -1990,21 +1989,22 @@
 
     function renderWarrantyView() {
       document.getElementById('warrantyYearBadge').textContent = `${currentRocYear}年度`;
-
       const btnP = document.getElementById('wf-pending');
       const btnA = document.getElementById('wf-all');
       if (warrantyFilterMode === 'pending') {
-        btnP.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition';
+        btnP.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white shadow-xs transition';
         btnA.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
       } else {
-        btnA.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white transition';
+        btnA.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-xs transition';
         btnP.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
       }
 
       const allPlated = [];
       MONTHS.forEach((mName, mIdx) => {
         (monthlyData[mIdx] || []).forEach(o => {
-          if (isPlated(o)) allPlated.push({ ...o, _monthIdx: mIdx, _monthName: mName });
+          if (isPlated(o)) {
+            allPlated.push({ ...o, _monthIdx: mIdx, _monthName: mName });
+          }
         });
       });
 
@@ -2026,26 +2026,26 @@
         </div>
       `;
 
-      const list = warrantyFilterMode === 'pending'
+      const displayList = warrantyFilterMode === 'pending'
         ? allPlated.filter(o => o.warranty !== '已繳' || o.appInstalled !== '已安裝')
         : allPlated;
 
-      const container = document.getElementById('warrantyListContainer');
-      if (list.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200">目前沒有待追繳的保證書或未安裝 APP 紀錄！</div>`;
+      const box = document.getElementById('warrantyListContainer');
+      if (displayList.length === 0) {
+        box.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 text-xs border border-slate-200">太棒了！目前沒有待追繳的保證書或未安裝 APP 的案件。</div>`;
         return;
       }
 
-      container.innerHTML = list.map(o => `
-        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">${o._monthName}</span>
-              <span class="text-sm font-bold text-slate-900">${escapeHtml(o.owner)}</span>
-              <span class="text-xs font-mono font-bold text-emerald-700">${escapeHtml(o.plate || '-')}</span>
+      box.innerHTML = displayList.map(o => `
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">${o._monthName}</span>
+              <span class="text-sm font-extrabold text-slate-900">${escapeHtml(o.owner)}</span>
+              <span class="text-xs font-mono font-bold text-emerald-700">${escapeHtml(o.plate || '無車牌')}</span>
             </div>
             <div class="text-xs text-slate-500 mt-0.5">
-              業代：${escapeHtml(o.salesRep)} · ${escapeHtml(o.model)} (${escapeHtml(o.color || '-')}) · 交期：${formatShortDate(o.deliveryDate)}
+              業代：${escapeHtml(o.salesRep)}${isSwappedDeal(o) ? ` <span class="text-indigo-700 font-bold">(實際:${escapeHtml(o.actualSalesRep)})</span>` : ''} · ${escapeHtml(o.model)} (${escapeHtml(o.color || '-')}) · 交期：${formatShortDate(o.deliveryDate)}
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -2157,11 +2157,13 @@
     // ==========================================
     function openOrderModal(uid = null) {
       const fSales = document.getElementById('fSalesRep');
+      const fActualSales = document.getElementById('fActualSalesRep');
       const fModel = document.getElementById('fModel');
       const fInsurance = document.getElementById('fInsurance');
       const fLoanComp = document.getElementById('fLoanComp');
 
       fSales.innerHTML = settings.salesReps.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      fActualSales.innerHTML = `<option value="">(同上 / 無互掛)</option>` + settings.salesReps.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
       fModel.innerHTML = settings.carModels.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
       fInsurance.innerHTML = `<option value="">(未填)</option>` + (settings.insuranceCompanies || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       fLoanComp.innerHTML = `<option value="">(未填)</option>` + (settings.loanBanks || []).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
@@ -2176,9 +2178,11 @@
         document.getElementById('editUid').value = item.uid;
         document.getElementById('editMonthIdx').value = String(currentMonthIdx);
 
-        // 若原訂單有舊值不在目前選單內，暫時補上避免遺失
         if (item.salesRep && !settings.salesReps.includes(item.salesRep)) {
           fSales.innerHTML += `<option value="${escapeHtml(item.salesRep)}">${escapeHtml(item.salesRep)}</option>`;
+        }
+        if (item.actualSalesRep && !settings.salesReps.includes(item.actualSalesRep)) {
+          fActualSales.innerHTML += `<option value="${escapeHtml(item.actualSalesRep)}">${escapeHtml(item.actualSalesRep)}</option>`;
         }
         if (item.model && !settings.carModels.includes(item.model)) {
           fModel.innerHTML += `<option value="${escapeHtml(item.model)}">${escapeHtml(item.model)}</option>`;
@@ -2191,6 +2195,7 @@
         }
 
         fSales.value = item.salesRep || '';
+        fActualSales.value = item.actualSalesRep || '';
         document.getElementById('fNoteFlag').value = item.noteFlag || '';
         document.getElementById('fStatus').value = item.status || '訂單';
         fModel.value = item.model || '';
@@ -2222,6 +2227,7 @@
         document.getElementById('editMonthIdx').value = String(currentMonthIdx);
         document.getElementById('fNoteFlag').value = '可';
         document.getElementById('fStatus').value = '訂單';
+        fActualSales.value = '';
         const today = new Date();
         document.getElementById('fOrderDate').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
       }
@@ -2235,13 +2241,13 @@
     }
 
     function saveOrder(e) {
-      if (e) e.preventDefault();
-      const ownerInput = document.getElementById('fOwner');
-      const owner = ownerInput.value.trim();
-      if (!owner) {
+      if (e && e.preventDefault) e.preventDefault();
+      const ownerEl = document.getElementById('fOwner');
+      const ownerVal = (ownerEl.value || '').trim();
+      if (!ownerVal) {
         showToast('請填寫「車主姓名 (F 欄)」', 'error');
-        ownerInput.focus();
-        ownerInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        ownerEl.focus();
+        ownerEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
 
@@ -2249,18 +2255,23 @@
       const mIdx = Number(document.getElementById('editMonthIdx').value || currentMonthIdx);
       if (!Array.isArray(monthlyData[mIdx])) monthlyData[mIdx] = [];
 
+      const salesRepVal = document.getElementById('fSalesRep').value;
+      const rawActualSales = document.getElementById('fActualSalesRep').value;
+      const actualSalesRepVal = (rawActualSales && rawActualSales !== salesRepVal) ? rawActualSales : '';
+
       const record = {
         uid: uid || generateUid(),
-        salesRep: document.getElementById('fSalesRep').value,
+        salesRep: salesRepVal,
+        actualSalesRep: actualSalesRepVal,
         noteFlag: document.getElementById('fNoteFlag').value,
         status: document.getElementById('fStatus').value,
         model: document.getElementById('fModel').value,
-        color: document.getElementById('fColor').value.trim(),
-        owner,
-        corpCode: document.getElementById('fCorpCode').value.trim().toUpperCase(),
-        orderNo: document.getElementById('fOrderNo').value.trim(),
-        vin: document.getElementById('fVin').value.trim().toUpperCase(),
-        plate: document.getElementById('fPlate').value.trim().toUpperCase(),
+        color: (document.getElementById('fColor').value || '').trim(),
+        owner: ownerVal,
+        corpCode: (document.getElementById('fCorpCode').value || '').trim().toUpperCase(),
+        orderNo: (document.getElementById('fOrderNo').value || '').trim(),
+        vin: (document.getElementById('fVin').value || '').trim().toUpperCase(),
+        plate: (document.getElementById('fPlate').value || '').trim().toUpperCase(),
         insurance: document.getElementById('fInsurance').value,
         insuranceAmt: Number(document.getElementById('fInsuranceAmt').value) || 0,
         payMethod: document.getElementById('fPayMethod').value,
@@ -2269,7 +2280,7 @@
         warranty: document.getElementById('fWarranty').value,
         buyType: document.getElementById('fBuyType').value,
         source: document.getElementById('fSource').value,
-        notes: document.getElementById('fNotes').value.trim(),
+        notes: (document.getElementById('fNotes').value || '').trim(),
         orderDate: document.getElementById('fOrderDate').value,
         deliveryDate: document.getElementById('fDeliveryDate').value,
         deposit: Number(document.getElementById('fDeposit').value) || 0,
@@ -2280,12 +2291,12 @@
       if (uid) {
         const idx = monthlyData[mIdx].findIndex(o => o.uid === uid);
         if (idx !== -1) monthlyData[mIdx][idx] = record;
-        showToast(`已更新 ${owner} 的訂單資料`, 'success');
+        else monthlyData[mIdx].unshift(record);
+        showToast(`已更新「${record.owner}」的訂單資料`, 'success');
       } else {
         monthlyData[mIdx].unshift(record);
-        // 新增時解除舊篩選，讓新資料立刻可見
         resetAllFilters();
-        showToast(`已新增 ${owner} 至 ${MONTHS[mIdx]}`, 'success');
+        showToast(`已新增「${record.owner}」至 ${MONTHS[mIdx]}`, 'success');
       }
 
       saveData();
@@ -2303,14 +2314,14 @@
 
       openConfirmModal(
         '確定刪除此筆訂單？',
-        `即將從 ${MONTHS[mIdx]} 刪除車主「${item.owner}」的資料，此操作無法復原。`,
+        `即將從 ${MONTHS[mIdx]} 刪除「${item.owner} (${item.model})」，刪除後無法復原。`,
         () => {
           monthlyData[mIdx] = monthlyData[mIdx].filter(o => o.uid !== uid);
           saveData();
           closeOrderModal();
           renderMonthBar();
           renderCurrentTab();
-          showToast(`已刪除 ${item.owner}`, 'info');
+          showToast(`已刪除「${item.owner}」`, 'info');
         }
       );
     }
@@ -2319,16 +2330,16 @@
       const curList = monthlyData[currentMonthIdx] || [];
       const candidates = curList.filter(o => !isPlated(o) && !isCancelled(o));
       if (candidates.length === 0) {
-        showToast(`${MONTHS[currentMonthIdx]}目前沒有未領牌的殘單需要結轉`, 'info');
+        showToast(`${MONTHS[currentMonthIdx]} 目前沒有尚未領牌的殘單可結轉`, 'info');
         return;
       }
 
-      const isDec = currentMonthIdx === 11;
-      const targetLabel = isDec ? `${currentRocYear + 1}年度 一月` : `${MONTHS[currentMonthIdx + 1]}`;
+      const isDec = (currentMonthIdx === 11);
+      const targetDesc = isDec ? `${currentRocYear + 1}年度 一月` : `${currentRocYear}年 ${MONTHS[currentMonthIdx + 1]}`;
 
       openConfirmModal(
-        `結轉殘單至 ${targetLabel}`,
-        `將把 ${MONTHS[currentMonthIdx]} 共 ${candidates.length} 筆尚未領牌的訂單，以「新車殘單」複製至 ${targetLabel}（已存在的同訂單號不會重複）。`,
+        '結轉未領牌殘單',
+        `將把 ${MONTHS[currentMonthIdx]} 尚未領牌的 ${candidates.length} 筆訂單，複製並標記為「新車殘單」至【${targetDesc}】（已存在相同企編/訂單號者會自動略過）。`,
         () => {
           let targetArr;
           if (isDec) {
@@ -2340,10 +2351,14 @@
           }
 
           let added = 0;
-          candidates.forEach(c => {
-            const dup = targetArr.some(t => (c.orderNo && t.orderNo === c.orderNo) || (c.owner === t.owner && c.model === t.model));
+          candidates.forEach(o => {
+            const dup = targetArr.some(t =>
+              (o.corpCode && t.corpCode === o.corpCode) ||
+              (o.orderNo && t.orderNo === o.orderNo) ||
+              (t.owner === o.owner && t.model === o.model && t.salesRep === o.salesRep)
+            );
             if (!dup) {
-              targetArr.push({ ...c, uid: generateUid(), status: '新車殘單' });
+              targetArr.push({ ...o, uid: generateUid(), status: '新車殘單' });
               added++;
             }
           });
@@ -2351,17 +2366,18 @@
           saveData();
           renderYearSelector();
           renderMonthBar();
-          showToast(`成功結轉 ${added} 筆殘單至 ${targetLabel}`, 'success');
+          showToast(`已成功結轉 ${added} 筆殘單至 ${targetDesc}`, 'success');
         }
       );
     }
 
     // ==========================================
-    // 12. Excel 1:1 雙向無縫同步 (Import / Export)
+    // 12. Excel 1:1 雙向匯入 / 匯出
     // ==========================================
     function openExcelModal() {
       document.getElementById('excelActiveYearBadge').textContent = `${currentRocYear}年度`;
       document.getElementById('exportCurMonthHint').textContent = `(${currentRocYear}年${MONTHS[currentMonthIdx]})`;
+      document.getElementById('excelImportInput').value = '';
       document.getElementById('excelModal').classList.remove('hidden');
       refreshIcons();
     }
@@ -2370,32 +2386,33 @@
       document.getElementById('excelModal').classList.add('hidden');
     }
 
-    function handleImportFullWorkbook(e) {
-      const file = e.target.files[0];
+    function handleImportFullWorkbook(event) {
+      const file = event.target.files?.[0];
       if (!file) return;
+
       const reader = new FileReader();
-      reader.onload = function (ev) {
+      reader.onload = function(e) {
         try {
-          const data = new Uint8Array(ev.target.result);
+          const data = new Uint8Array(e.target.result);
           const wb = XLSX.read(data, { type: 'array' });
 
-          let totalImported = 0;
-          let importedSheets = 0;
+          let importedMonths = 0;
+          let importedRows = 0;
           const foundSales = new Set(settings.salesReps);
           const foundModels = new Set(settings.carModels);
-          const foundIns = new Set(settings.insuranceCompanies || DEFAULT_SETTINGS.insuranceCompanies);
-          const foundLoans = new Set(settings.loanBanks || DEFAULT_SETTINGS.loanBanks);
+          const foundIns = new Set(settings.insuranceCompanies || []);
+          const foundLoans = new Set(settings.loanBanks || []);
           const wYear = getWesternYear();
 
           MONTHS.forEach((mName, mIdx) => {
             if (!wb.SheetNames.includes(mName)) return;
-            const ws = wb.Sheets[mName];
-            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+            const sheet = wb.Sheets[mName];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
             if (rows.length < 2) return;
 
-            // 尋找表頭列（含「業代」與「車主」）
             let headerRowIdx = rows.findIndex(r => String(r[0] || '').includes('業代') && String(r[5] || '').includes('車主'));
             if (headerRowIdx === -1) headerRowIdx = 1;
+            const hasActualSalesCol = String(rows[headerRowIdx]?.[24] || '').includes('實際業務');
 
             const monthRecords = [];
             for (let i = headerRowIdx + 1; i < rows.length; i++) {
@@ -2405,11 +2422,13 @@
               const owner = String(row[5] || '').trim();
               const insurance = String(row[10] || '').trim();
               const loanComp = String(row[13] || '').trim();
+              const actualSalesRep = hasActualSalesCol ? String(row[24] || '').trim() : '';
 
               if (!salesRep && !owner && !model) continue;
               if (salesRep === '合計' || salesRep === '總計' || salesRep === '業代') continue;
 
               if (salesRep) foundSales.add(salesRep);
+              if (actualSalesRep) foundSales.add(actualSalesRep);
               if (model) foundModels.add(model);
               if (insurance) foundIns.add(insurance);
               if (loanComp) foundLoans.add(loanComp);
@@ -2417,6 +2436,7 @@
               monthRecords.push({
                 uid: generateUid(),
                 salesRep,
+                actualSalesRep: (actualSalesRep && actualSalesRep !== salesRep) ? actualSalesRep : '',
                 noteFlag: String(row[1] || '').trim(),
                 status: String(row[2] || '').trim() || '訂單',
                 model,
@@ -2442,13 +2462,14 @@
                 proxyRemit: String(row[23] || '').trim()
               });
             }
+
             monthlyData[mIdx] = monthRecords;
-            totalImported += monthRecords.length;
-            importedSheets++;
+            importedMonths++;
+            importedRows += monthRecords.length;
           });
 
-          if (importedSheets === 0) {
-            showToast('檔案內未找到「一月 ～ 十二月」工作表，請確認檔案格式', 'error');
+          if (importedMonths === 0) {
+            showToast('找不到「一月～十二月」工作表，請確認檔案格式', 'error');
             return;
           }
 
@@ -2456,262 +2477,94 @@
           settings.carModels = Array.from(foundModels);
           settings.insuranceCompanies = Array.from(foundIns);
           settings.loanBanks = Array.from(foundLoans);
+
           saveData();
           closeExcelModal();
           renderMonthBar();
           populateOrderFilters();
           renderCurrentTab();
-          showToast(`成功匯入 ${importedSheets} 個月份，共 ${totalImported} 筆資料！`, 'success');
+          showToast(`成功匯入 ${importedMonths} 個月份，共 ${importedRows} 筆訂單！`, 'success');
         } catch (err) {
           console.error(err);
-          showToast('讀取 Excel 失敗，請確認檔案未受密碼保護', 'error');
-        } finally {
-          e.target.value = '';
+          showToast('讀取 Excel 失敗，請確認檔案未損毀', 'error');
         }
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function orderToRow24(o) {
+    function orderToRow25(o) {
       return [
         o.salesRep || '', o.noteFlag || '', o.status || '', o.model || '', o.color || '',
         o.owner || '', o.corpCode || '', o.orderNo || '', o.vin || '', o.plate || '',
         o.insurance || '', Number(o.insuranceAmt) || 0, o.payMethod || '', o.loanComp || '',
         o.appInstalled || '', o.warranty || '', o.buyType || '', o.source || '',
         o.notes || '', o.orderDate || '', o.deliveryDate || '',
-        Number(o.deposit) || 0, o.depositMethod || '', o.proxyRemit || ''
+        Number(o.deposit) || 0, o.depositMethod || '', o.proxyRemit || '',
+        o.actualSalesRep || ''
       ];
     }
 
     function exportFullWorkbook(scope) {
       try {
         const wb = XLSX.utils.book_new();
-        const indices = scope === 'current' ? [currentMonthIdx] : MONTHS.map((_, i) => i);
+        const wYear = getWesternYear();
 
-        indices.forEach(mIdx => {
-          const rows = [
-            ['', '', '欄1', '欄2', '欄3', '欄4', '欄5', '欄6', '欄7', '欄8', '欄9', '欄10', '欄11', '欄12', '欄13', '欄14', '欄15', '欄16', '欄17'],
-            HEADERS_24,
-            ...(monthlyData[mIdx] || []).map(orderToRow24)
-          ];
-          const ws = XLSX.utils.aoa_to_sheet(rows);
-          XLSX.utils.book_append_sheet(wb, ws, MONTHS[mIdx]);
-        });
+        if (scope === 'current') {
+          const mName = MONTHS[currentMonthIdx];
+          const aoa = [HEADERS_25, ...(monthlyData[currentMonthIdx] || []).map(orderToRow25)];
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+          XLSX.utils.book_append_sheet(wb, ws, mName);
+          XLSX.writeFile(wb, `${currentRocYear}鳳山所訂單_${mName}.xlsx`);
+          showToast(`已匯出 ${currentRocYear}年 ${mName} Excel`, 'success');
+        } else {
+          // 1~12月
+          const warrantyRows = [['月份', '業代', '實際業務', '車主', '車型', '車色', '車牌', '交期', '保證書', 'APP安裝']];
+          const summaryRows = [['月份', '當月新收單', '已領牌/領牌車', '未領牌殘單', '退購', '保險總額']];
 
-        if (scope === 'all') {
-          // 保證書簽收明細
-          const wRows = [['月份', '業代', '車型', '車主', '車牌', '交期', '保證書', 'APP安裝']];
-          MONTHS.forEach((mName, mIdx) => {
-            (monthlyData[mIdx] || []).filter(isPlated).forEach(o => {
-              wRows.push([mName, o.salesRep, o.model, o.owner, o.plate, o.deliveryDate, o.warranty || '未繳', o.appInstalled || '未安裝']);
-            });
-          });
-          XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wRows), '保證書簽收明細');
-
-          // 總結算
-          const wYear = getWesternYear();
-          const sRows = [['月份', '當月新收單', '已領牌/領牌車', '新車殘單/訂單', '退購', '保險總額']];
           MONTHS.forEach((mName, mIdx) => {
             const list = monthlyData[mIdx] || [];
-            sRows.push([
-              mName,
-              list.filter(o => isOrderInMonth(o, mIdx, wYear)).length,
-              list.filter(isPlated).length,
-              list.filter(o => !isPlated(o) && !isCancelled(o)).length,
-              list.filter(isCancelled).length,
-              list.reduce((a, o) => a + (Number(o.insuranceAmt) || 0), 0)
-            ]);
+            const aoa = [HEADERS_25, ...list.map(orderToRow25)];
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), mName);
+
+            list.forEach(o => {
+              if (isPlated(o)) {
+                warrantyRows.push([mName, o.salesRep, o.actualSalesRep || '', o.owner, o.model, o.color, o.plate, o.deliveryDate, o.warranty, o.appInstalled]);
+              }
+            });
+
+            const newC = list.filter(o => isOrderInMonth(o, mIdx, wYear)).length;
+            const platedC = list.filter(o => isPlated(o)).length;
+            const remC = list.filter(o => !isPlated(o) && !isCancelled(o)).length;
+            const canC = list.filter(o => isCancelled(o)).length;
+            const insS = list.reduce((a, o) => a + (Number(o.insuranceAmt) || 0), 0);
+            summaryRows.push([mName, newC, platedC, remC, canC, insS]);
           });
-          XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sRows), '總結算');
+
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(warrantyRows), '保證書簽收明細');
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), '總結算');
+          XLSX.writeFile(wb, `${currentRocYear}鳳山所訂單資料_全年度.xlsx`);
+          showToast(`已匯出 ${currentRocYear}年度 14 分頁完整 Excel！`, 'success');
         }
-
-        const fileName = scope === 'current'
-          ? `${currentRocYear}鳳山所訂單資料_${MONTHS[currentMonthIdx]}.xlsx`
-          : `${currentRocYear}鳳山所訂單資料_全年度.xlsx`;
-
-        XLSX.writeFile(wb, fileName);
-        showToast(`已匯出 ${fileName}`, 'success');
+        closeExcelModal();
       } catch (err) {
         console.error(err);
-        showToast('匯出 Excel 失敗', 'error');
+        showToast('匯出失敗，請重試', 'error');
       }
     }
 
     // ==========================================
-    // 13. 營業所後台設定 (業代/車型/保險公司/貸款銀行/密碼)
+    // 13. Google 試算表雲端同步備份
     // ==========================================
-    function openAdminAuth() {
-      document.getElementById('adminPasswordInput').value = '';
-      document.getElementById('adminAuthError').classList.add('hidden');
-      document.getElementById('adminAuthModal').classList.remove('hidden');
-      refreshIcons();
-    }
-
-    function closeAdminAuth() {
-      document.getElementById('adminAuthModal').classList.add('hidden');
-    }
-
-    function verifyAdminPassword(e) {
-      e.preventDefault();
-      const pw = document.getElementById('adminPasswordInput').value;
-      if (pw === settings.adminPassword) {
-        closeAdminAuth();
-        renderAdminLists();
-        document.getElementById('adminSettingsModal').classList.remove('hidden');
-        refreshIcons();
-      } else {
-        document.getElementById('adminAuthError').classList.remove('hidden');
-      }
-    }
-
-    function closeAdminSettings() {
-      document.getElementById('adminSettingsModal').classList.add('hidden');
-    }
-
-    function renderAdminLists() {
-      document.getElementById('adminSalesList').innerHTML = settings.salesReps.map((s, idx) => `
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium border border-slate-200">
-          ${escapeHtml(s)} <button onclick="removeSalesRep(${idx})" class="text-slate-400 hover:text-red-500">✕</button>
-        </span>
-      `).join('');
-
-      document.getElementById('adminModelList').innerHTML = settings.carModels.map((m, idx) => `
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-800 text-xs font-medium border border-blue-200">
-          ${escapeHtml(m)} <button onclick="removeCarModel(${idx})" class="text-blue-400 hover:text-red-500">✕</button>
-        </span>
-      `).join('');
-
-      document.getElementById('adminInsuranceList').innerHTML = (settings.insuranceCompanies || []).map((ins, idx) => `
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-purple-800 text-xs font-medium border border-purple-200">
-          ${escapeHtml(ins)} <button onclick="removeInsuranceOption(${idx})" class="text-purple-400 hover:text-red-500">✕</button>
-        </span>
-      `).join('');
-
-      document.getElementById('adminLoanList').innerHTML = (settings.loanBanks || []).map((bank, idx) => `
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-medium border border-emerald-200">
-          ${escapeHtml(bank)} <button onclick="removeLoanBank(${idx})" class="text-emerald-400 hover:text-red-500">✕</button>
-        </span>
-      `).join('');
-    }
-
-    function addSalesRep() {
-      const inp = document.getElementById('newSalesRepInput');
-      const v = inp.value.trim();
-      if (v && !settings.salesReps.includes(v)) {
-        settings.salesReps.push(v);
-        saveData(); renderAdminLists(); populateOrderFilters(); renderCurrentTab();
-        showToast(`已新增業代「${v}」`, 'success');
-      }
-      inp.value = '';
-    }
-
-    function removeSalesRep(idx) {
-      if (settings.salesReps.length <= 1) return;
-      settings.salesReps.splice(idx, 1);
-      saveData(); renderAdminLists(); populateOrderFilters(); renderCurrentTab();
-    }
-
-    function addCarModel() {
-      const inp = document.getElementById('newCarModelInput');
-      const v = inp.value.trim();
-      if (v && !settings.carModels.includes(v)) {
-        settings.carModels.push(v);
-        saveData(); renderAdminLists(); populateOrderFilters(); renderCurrentTab();
-        showToast(`已新增車型「${v}」`, 'success');
-      }
-      inp.value = '';
-    }
-
-    function removeCarModel(idx) {
-      if (settings.carModels.length <= 1) return;
-      settings.carModels.splice(idx, 1);
-      saveData(); renderAdminLists(); populateOrderFilters(); renderCurrentTab();
-    }
-
-    function addInsuranceOption() {
-      const inp = document.getElementById('newInsuranceInput');
-      const v = inp.value.trim();
-      if (!Array.isArray(settings.insuranceCompanies)) settings.insuranceCompanies = [];
-      if (v && !settings.insuranceCompanies.includes(v)) {
-        settings.insuranceCompanies.push(v);
-        saveData(); renderAdminLists();
-        showToast(`已新增保險選項「${v}」`, 'success');
-      }
-      inp.value = '';
-    }
-
-    function removeInsuranceOption(idx) {
-      if (!Array.isArray(settings.insuranceCompanies)) return;
-      settings.insuranceCompanies.splice(idx, 1);
-      saveData(); renderAdminLists();
-    }
-
-    function addLoanBank() {
-      const inp = document.getElementById('newLoanBankInput');
-      const v = inp.value.trim();
-      if (!Array.isArray(settings.loanBanks)) settings.loanBanks = [];
-      if (v && !settings.loanBanks.includes(v)) {
-        settings.loanBanks.push(v);
-        saveData(); renderAdminLists();
-        showToast(`已新增貸款銀行「${v}」`, 'success');
-      }
-      inp.value = '';
-    }
-
-    function removeLoanBank(idx) {
-      if (!Array.isArray(settings.loanBanks)) return;
-      settings.loanBanks.splice(idx, 1);
-      saveData(); renderAdminLists();
-    }
-
-    function updateAdminPassword() {
-      const inp = document.getElementById('newPasswordInput');
-      const pw = inp.value.trim();
-      if (pw.length < 4) {
-        showToast('密碼至少需 4 碼', 'error');
-        return;
-      }
-      settings.adminPassword = pw;
-      saveData();
-      inp.value = '';
-      showToast('管理密碼已更新', 'success');
-    }
-
-    function confirmResetSampleData() {
-      openConfirmModal(
-        '確定重置範例資料？',
-        '將清除目前本機的所有年度訂單並恢復預設範例（不影響已匯出的 Excel）。',
-        () => {
-          yearlyData = {};
-          yearlyData[DEFAULT_ROC_YEAR] = buildSampleData();
-          currentRocYear = DEFAULT_ROC_YEAR;
-          monthlyData = yearlyData[DEFAULT_ROC_YEAR];
-          settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-          currentMonthIdx = 3;
-          saveData(true);
-          closeAdminSettings();
-          renderYearSelector();
-          renderMonthBar();
-          populateOrderFilters();
-          renderCurrentTab();
-          showToast('已重置為預設鳳山所範例資料', 'info');
-        }
-      );
-    }
-
-    // ==========================================
-    // 14. Google 試算表雲端即時同步備份
-    // ==========================================
-    const GAS_TEMPLATE_CODE = `// 鳳山所訂單資料管理系統 - Google 試算表雲端同步腳本
+    const GAS_SYNC_SCRIPT = `// 鳳山所訂單資料管理系統 - Google 試算表自動備份與 Excel 共用腳本
 function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var backupSheet = ss.getSheetByName('_SYS_BACKUP');
-  if (!backupSheet) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, message: '尚無雲端備份資料' }))
+  var dbSheet = ss.getSheetByName('_SYSTEM_DB_');
+  if (!dbSheet) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: '尚未有備份資料' }))
       .setMimeType(ContentService.MimeType.JSON);
   }
-  var chunks = backupSheet.getRange(1, 1, backupSheet.getLastRow(), 1).getValues().map(function(r){ return r[0]; }).join('');
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, data: JSON.parse(chunks) }))
+  var jsonStr = dbSheet.getRange('A1').getValue();
+  return ContentService.createTextOutput(jsonStr || '{}')
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -2720,20 +2573,14 @@ function doPost(e) {
     var payload = JSON.parse(e.postData.contents);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    // 1. 寫入完整系統 JSON 備份 (支援多年度無損還原)
-    var backupSheet = ss.getSheetByName('_SYS_BACKUP') || ss.insertSheet('_SYS_BACKUP');
-    backupSheet.clear();
-    var jsonStr = JSON.stringify(payload);
-    var chunkSize = 40000;
-    var rows = [];
-    for (var i = 0; i < jsonStr.length; i += chunkSize) {
-      rows.push([jsonStr.substring(i, i + chunkSize)]);
-    }
-    backupSheet.getRange(1, 1, rows.length, 1).setValues(rows);
+    // 1. 儲存完整多年度 JSON 備份（供手機/電腦雙向拉取還原）
+    var dbSheet = ss.getSheetByName('_SYSTEM_DB_') || ss.insertSheet('_SYSTEM_DB_');
+    dbSheet.getRange('A1').setValue(JSON.stringify(payload));
+    dbSheet.getRange('A2').setValue('最後同步時間：' + new Date().toLocaleString('zh-TW'));
 
-    // 2. 同步輸出目前作用年度的「一月～十二月」標準 24 欄工作表供 Excel 共用
+    // 2. 同步輸出目前作用年度的「一月～十二月」標準工作表供 Excel 共用
     var months = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
-    var headers = ['業代','註','狀態','車型','車色','車主','企編','訂單','車身','車牌','保險','保險金額','購買方式','貸款公司','APP安裝','保證書','購別','來源','備註','日期','交期','訂金','入款方式','是否代匯'];
+    var headers = ['業代','註','狀態','車型','車色','車主','企編','訂單','車身','車牌','保險','保險金額','購買方式','貸款公司','APP安裝','保證書','購別','來源','備註','日期','交期','訂金','入款方式','是否代匯','實際業務'];
     var activeYearData = payload.yearlyData[payload.activeYear] || {};
 
     months.forEach(function(mName, mIdx) {
@@ -2748,7 +2595,8 @@ function doPost(e) {
           o.insurance||'', Number(o.insuranceAmt)||0, o.payMethod||'', o.loanComp||'',
           o.appInstalled||'', o.warranty||'', o.buyType||'', o.source||'',
           o.notes||'', o.orderDate||'', o.deliveryDate||'',
-          Number(o.deposit)||0, o.depositMethod||'', o.proxyRemit||''
+          Number(o.deposit)||0, o.depositMethod||'', o.proxyRemit||'',
+          o.actualSalesRep||''
         ]);
       });
       sh.getRange(1, 1, out.length, headers.length).setValues(out);
@@ -2757,41 +2605,33 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ ok: true, time: new Date().toISOString() }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, message: String(err) }))
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 }`;
 
-    function updateCloudIndicator(state = 'idle') {
+    function updateCloudIndicator() {
       const dot = document.getElementById('cloudStatusDot');
       const modalDot = document.getElementById('cloudModalDot');
       const statusText = document.getElementById('cloudStatusText');
-      const lastSyncText = document.getElementById('cloudLastSyncText');
+      const lastText = document.getElementById('cloudLastSyncText');
 
-      if (!cloudConfig.url) {
-        dot.className = 'w-2 h-2 rounded-full bg-slate-300 ring-2 ring-indigo-600';
-        modalDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
-        statusText.textContent = '尚未連結 Google 試算表';
-      } else if (state === 'syncing') {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-ping ring-2 ring-indigo-600';
-        modalDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-        statusText.textContent = '正在同步至 Google 雲端...';
-      } else if (state === 'error') {
-        dot.className = 'w-2 h-2 rounded-full bg-rose-400 ring-2 ring-indigo-600';
-        modalDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
-        statusText.textContent = '同步失敗，請檢查網址與權限';
-      } else {
+      if (cloudConfig.url) {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-indigo-600';
-        modalDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
-        statusText.textContent = cloudConfig.autoSync ? '已連結（自動背景備份中）' : '已連結（手動同步模式）';
+        if (modalDot) modalDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        if (statusText) statusText.textContent = cloudConfig.autoSync ? '已連結（自動背景備份開啟）' : '已連結（手動同步模式）';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-300 ring-2 ring-indigo-600';
+        if (modalDot) modalDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+        if (statusText) statusText.textContent = '尚未連結 Google 試算表';
       }
-      lastSyncText.textContent = cloudConfig.lastSync ? `上次同步 ${cloudConfig.lastSync}` : '';
+      if (lastText) lastText.textContent = cloudConfig.lastSync ? `上次同步 ${cloudConfig.lastSync}` : '';
     }
 
     function openCloudModal() {
       document.getElementById('inputCloudUrl').value = cloudConfig.url || '';
       document.getElementById('chkAutoSync').checked = Boolean(cloudConfig.autoSync);
-      document.getElementById('gasScriptPreview').value = GAS_TEMPLATE_CODE;
+      document.getElementById('gasScriptPreview').value = GAS_SYNC_SCRIPT;
       updateCloudIndicator();
       document.getElementById('cloudModal').classList.remove('hidden');
       refreshIcons();
@@ -2802,13 +2642,13 @@ function doPost(e) {
     }
 
     function saveCloudConfig(silent = false) {
-      cloudConfig.url = document.getElementById('inputCloudUrl').value.trim();
+      cloudConfig.url = (document.getElementById('inputCloudUrl').value || '').trim();
       cloudConfig.autoSync = document.getElementById('chkAutoSync').checked;
       try {
         localStorage.setItem(STORAGE_KEYS.CLOUD, JSON.stringify(cloudConfig));
       } catch {}
       updateCloudIndicator();
-      if (!silent) showToast('Google 雲端設定已儲存', 'success');
+      if (!silent) showToast('雲端同步設定已儲存', 'success');
     }
 
     function copyGasScript() {
@@ -2817,9 +2657,9 @@ function doPost(e) {
       ta.setSelectionRange(0, 99999);
       try {
         document.execCommand('copy');
-        showToast('已複製 Google 同步腳本，請貼到 Apps Script！', 'success');
+        showToast('已複製 Google 同步腳本！請貼到 Apps Script', 'success');
       } catch {
-        showToast('請手動全選下方程式碼複製', 'info');
+        showToast('複製失敗，請長按程式碼框手動全選複製', 'error');
       }
     }
 
@@ -2828,14 +2668,15 @@ function doPost(e) {
         if (!isAuto) showToast('請先填入 Google Apps Script 網址並儲存', 'error');
         return;
       }
-      updateCloudIndicator('syncing');
+      const payload = {
+        ok: true,
+        activeYear: currentRocYear,
+        yearlyData,
+        settings,
+        updatedAt: new Date().toISOString()
+      };
       try {
-        const payload = {
-          activeYear: currentRocYear,
-          yearlyData,
-          settings,
-          updatedAt: new Date().toISOString()
-        };
+        if (!isAuto) showToast('正在上傳備份至 Google 試算表...', 'info');
         await fetch(cloudConfig.url, {
           method: 'POST',
           mode: 'no-cors',
@@ -2845,12 +2686,11 @@ function doPost(e) {
         const now = new Date();
         cloudConfig.lastSync = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         try { localStorage.setItem(STORAGE_KEYS.CLOUD, JSON.stringify(cloudConfig)); } catch {}
-        updateCloudIndicator('ok');
-        if (!isAuto) showToast('已上傳備份至 Google 試算表！', 'success');
+        updateCloudIndicator();
+        if (!isAuto) showToast('已成功備份至 Google 試算表並更新 1~12 月表格！', 'success');
       } catch (err) {
         console.error(err);
-        updateCloudIndicator('error');
-        if (!isAuto) showToast('上傳失敗，請確認網路與 Apps Script 權限', 'error');
+        if (!isAuto) showToast('雲端備份失敗，請檢查網路或部署權限', 'error');
       }
     }
 
@@ -2859,45 +2699,205 @@ function doPost(e) {
         showToast('請先填入 Google Apps Script 網址並儲存', 'error');
         return;
       }
-      updateCloudIndicator('syncing');
       try {
-        const res = await fetch(cloudConfig.url);
+        showToast('正在從 Google 試算表拉取最新資料...', 'info');
+        const res = await fetch(cloudConfig.url, { method: 'GET' });
         const json = await res.json();
-        if (!json.ok || !json.data || !json.data.yearlyData) {
-          throw new Error(json.message || '雲端尚無資料');
+        if (!json || !json.yearlyData) {
+          showToast(json?.error || '雲端尚無可拉取的備份資料', 'error');
+          return;
         }
-        yearlyData = json.data.yearlyData;
-        if (json.data.settings) {
-          settings = { ...DEFAULT_SETTINGS, ...json.data.settings };
-        }
-        if (json.data.activeYear && yearlyData[json.data.activeYear]) {
-          currentRocYear = Number(json.data.activeYear);
-        }
-        monthlyData = yearlyData[currentRocYear];
+        yearlyData = json.yearlyData;
+        if (json.settings) settings = { ...DEFAULT_SETTINGS, ...json.settings };
+        currentRocYear = Number(json.activeYear) || Number(Object.keys(yearlyData)[0]) || DEFAULT_ROC_YEAR;
+        monthlyData = yearlyData[currentRocYear] || createEmptyYearData();
+
         const now = new Date();
         cloudConfig.lastSync = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         try { localStorage.setItem(STORAGE_KEYS.CLOUD, JSON.stringify(cloudConfig)); } catch {}
         saveData(true);
-        updateCloudIndicator('ok');
+        updateCloudIndicator();
         renderYearSelector();
         renderMonthBar();
         populateOrderFilters();
         renderCurrentTab();
-        showToast('已從 Google 試算表同步最新資料！', 'success');
+        closeCloudModal();
+        showToast('已成功從 Google 雲端同步最新資料！', 'success');
       } catch (err) {
         console.error(err);
-        updateCloudIndicator('error');
-        showToast(`拉取失敗：${err.message || '請確認網址正確'}`, 'error');
+        showToast('拉取失敗，請確認 Apps Script 已設為「所有人」可存取', 'error');
       }
     }
 
     // ==========================================
-    // 15. 自訂確認視窗 & Toast 提示
+    // 14. 營業所後台名單管理
+    // ==========================================
+    function openAdminAuth() {
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminAuthError').classList.add('hidden');
+      document.getElementById('adminAuthModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('adminPasswordInput').focus(), 100);
+      refreshIcons();
+    }
+
+    function closeAdminAuth() {
+      document.getElementById('adminAuthModal').classList.add('hidden');
+    }
+
+    function verifyAdminPassword(e) {
+      e.preventDefault();
+      const input = document.getElementById('adminPasswordInput').value;
+      if (input === String(settings.adminPassword || '8888')) {
+        closeAdminAuth();
+        openAdminSettings();
+      } else {
+        document.getElementById('adminAuthError').classList.remove('hidden');
+      }
+    }
+
+    function openAdminSettings() {
+      renderAdminLists();
+      document.getElementById('adminSettingsModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeAdminSettings() {
+      document.getElementById('adminSettingsModal').classList.add('hidden');
+    }
+
+    function renderAdminLists() {
+      const renderChips = (arr, removeFn, bgClass) => arr.map((item, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${bgClass}">
+          ${escapeHtml(item)}
+          <button onclick="${removeFn}(${idx})" class="hover:text-red-600 opacity-70 hover:opacity-100">×</button>
+        </span>
+      `).join('');
+
+      document.getElementById('adminSalesList').innerHTML = renderChips(settings.salesReps, 'removeSalesRep', 'bg-blue-50 text-blue-800 border border-blue-200');
+      document.getElementById('adminModelList').innerHTML = renderChips(settings.carModels, 'removeCarModel', 'bg-slate-100 text-slate-800 border border-slate-200');
+      document.getElementById('adminInsuranceList').innerHTML = renderChips(settings.insuranceCompanies || [], 'removeInsuranceOption', 'bg-purple-50 text-purple-800 border border-purple-200');
+      document.getElementById('adminLoanList').innerHTML = renderChips(settings.loanBanks || [], 'removeLoanBank', 'bg-emerald-50 text-emerald-800 border border-emerald-200');
+    }
+
+    function addSalesRep() {
+      const el = document.getElementById('newSalesRepInput');
+      const v = el.value.trim();
+      if (!v) return;
+      if (!settings.salesReps.includes(v)) {
+        settings.salesReps.push(v);
+        saveData();
+        renderAdminLists();
+        populateOrderFilters();
+        showToast(`已新增業代「${v}」`, 'success');
+      }
+      el.value = '';
+    }
+    function removeSalesRep(idx) {
+      if (settings.salesReps.length <= 1) { showToast('至少須保留一位業代', 'error'); return; }
+      settings.salesReps.splice(idx, 1);
+      saveData();
+      renderAdminLists();
+      populateOrderFilters();
+    }
+
+    function addCarModel() {
+      const el = document.getElementById('newCarModelInput');
+      const v = el.value.trim();
+      if (!v) return;
+      if (!settings.carModels.includes(v)) {
+        settings.carModels.push(v);
+        saveData();
+        renderAdminLists();
+        populateOrderFilters();
+        showToast(`已新增車型「${v}」`, 'success');
+      }
+      el.value = '';
+    }
+    function removeCarModel(idx) {
+      if (settings.carModels.length <= 1) { showToast('至少須保留一個車型', 'error'); return; }
+      settings.carModels.splice(idx, 1);
+      saveData();
+      renderAdminLists();
+      populateOrderFilters();
+    }
+
+    function addInsuranceOption() {
+      const el = document.getElementById('newInsuranceInput');
+      const v = el.value.trim();
+      if (!v) return;
+      if (!Array.isArray(settings.insuranceCompanies)) settings.insuranceCompanies = [];
+      if (!settings.insuranceCompanies.includes(v)) {
+        settings.insuranceCompanies.push(v);
+        saveData();
+        renderAdminLists();
+        showToast(`已新增保險選項「${v}」`, 'success');
+      }
+      el.value = '';
+    }
+    function removeInsuranceOption(idx) {
+      settings.insuranceCompanies.splice(idx, 1);
+      saveData();
+      renderAdminLists();
+    }
+
+    function addLoanBank() {
+      const el = document.getElementById('newLoanBankInput');
+      const v = el.value.trim();
+      if (!v) return;
+      if (!Array.isArray(settings.loanBanks)) settings.loanBanks = [];
+      if (!settings.loanBanks.includes(v)) {
+        settings.loanBanks.push(v);
+        saveData();
+        renderAdminLists();
+        showToast(`已新增貸款銀行「${v}」`, 'success');
+      }
+      el.value = '';
+    }
+    function removeLoanBank(idx) {
+      settings.loanBanks.splice(idx, 1);
+      saveData();
+      renderAdminLists();
+    }
+
+    function updateAdminPassword() {
+      const el = document.getElementById('newPasswordInput');
+      const v = el.value.trim();
+      if (v.length < 4) { showToast('密碼長度至少須 4 碼', 'error'); return; }
+      settings.adminPassword = v;
+      saveData();
+      el.value = '';
+      showToast('管理密碼已更新', 'success');
+    }
+
+    function confirmResetSampleData() {
+      openConfirmModal(
+        '確定重置為範例資料？',
+        `這將清除目前 ${currentRocYear} 年度的所有資料並恢復預設範例。`,
+        () => {
+          yearlyData[currentRocYear] = buildSampleData();
+          monthlyData = yearlyData[currentRocYear];
+          saveData();
+          closeAdminSettings();
+          renderMonthBar();
+          populateOrderFilters();
+          renderCurrentTab();
+          showToast('已重置為預設鳳山所範例資料', 'info');
+        }
+      );
+    }
+
+    // ==========================================
+    // 15. 自訂確認視窗 & Toast 通知
     // ==========================================
     function openConfirmModal(title, message, onConfirm) {
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = message;
       pendingConfirmCallback = onConfirm;
+      document.getElementById('confirmActionBtn').onclick = () => {
+        const cb = pendingConfirmCallback;
+        closeConfirmModal();
+        if (typeof cb === 'function') cb();
+      };
       document.getElementById('confirmModal').classList.remove('hidden');
       refreshIcons();
     }
@@ -2907,39 +2907,33 @@ function doPost(e) {
       pendingConfirmCallback = null;
     }
 
-    document.getElementById('confirmActionBtn').addEventListener('click', () => {
-      const cb = pendingConfirmCallback;
-      closeConfirmModal();
-      if (typeof cb === 'function') cb();
-    });
-
     function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
       const colors = {
         success: 'bg-emerald-600 text-white',
         error: 'bg-rose-600 text-white',
-        info: 'bg-slate-800 text-white'
+        info: 'bg-slate-900 text-white'
       };
       const el = document.createElement('div');
-      el.className = `toast-enter px-4 py-2.5 rounded-xl text-xs font-bold shadow-lg ${colors[type] || colors.info}`;
+      el.className = `toast-enter px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2 pointer-events-auto ${colors[type] || colors.info}`;
       el.textContent = msg;
-      const box = document.getElementById('toastContainer');
-      box.appendChild(el);
+      container.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
         el.style.transition = 'opacity 0.25s';
         setTimeout(() => el.remove(), 260);
-      }, 2400);
+      }, 2800);
     }
 
     // ==========================================
-    // 16. 系統初始化
+    // 16. 應用程式初始化
     // ==========================================
     window.addEventListener('DOMContentLoaded', () => {
       loadAllData();
+      updateCloudIndicator();
       renderYearSelector();
       renderMonthBar();
       populateOrderFilters();
-      updateCloudIndicator();
       switchMainTab('orders');
       refreshIcons();
     });
