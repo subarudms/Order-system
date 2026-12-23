@@ -329,6 +329,108 @@
         <!-- 4 大年度指標小卡（含淨有效單、新車/領牌車分計） -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="summaryKpiGrid"></div>
 
+        <!-- 🔎 進階多條件交叉查詢（業務 / 車型多選 / 月份多選 / 狀態多選） -->
+        <div class="rounded-2xl border border-blue-200 bg-blue-50/40 overflow-hidden">
+          <button onclick="toggleSummaryAdvQueryPanel()"
+            class="w-full px-4 py-2.5 flex items-center justify-between hover:bg-blue-100/60 transition text-left">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-xs sm:text-sm text-blue-900">🔎 進階多條件交叉查詢（業務 / 車型 / 月份 / 狀態多選）</span>
+              <span id="summaryAdvQueryBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white"></span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs text-blue-700 font-semibold">
+              <span id="summaryAdvQueryHint">收合</span>
+              <i id="summaryAdvQueryChevron" data-lucide="chevron-up" class="w-4 h-4 transition-transform"></i>
+            </div>
+          </button>
+
+          <div id="summaryAdvQueryBody" class="p-4 border-t border-blue-200 bg-white space-y-3.5 text-xs">
+            <!-- 多選條件區塊 -->
+            <div class="space-y-3">
+              <!-- 1. 業務多選 -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-700">👤 查詢業務（可多選，未選代表全部）</span>
+                  <button onclick="setAdvFilterQuick('sales', 'clear')" class="text-[11px] text-blue-600 hover:underline font-semibold">全部業務</button>
+                </div>
+                <div id="advFilterSalesBox" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- 2. 車型多選 -->
+              <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-700">🚗 車型多選（未選代表全部）</span>
+                  <button onclick="setAdvFilterQuick('models', 'clear')" class="text-[11px] text-blue-600 hover:underline font-semibold">全部車型</button>
+                </div>
+                <div id="advFilterModelsBox" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- 3. 月份多選 -->
+              <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-bold text-slate-700">📅 月份多選（未選代表 1~12 月全部）</span>
+                  <div class="flex items-center gap-2 text-[11px] font-semibold">
+                    <button onclick="setAdvFilterQuick('months', 'h1')" class="text-slate-600 hover:text-blue-600">上半年</button>
+                    <button onclick="setAdvFilterQuick('months', 'h2')" class="text-slate-600 hover:text-blue-600">下半年</button>
+                    <button onclick="setAdvFilterQuick('months', 'clear')" class="text-blue-600 hover:underline">全部月份</button>
+                  </div>
+                </div>
+                <div id="advFilterMonthsBox" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- 4. 狀態多選 -->
+              <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-700">🏷️ 狀態多選（未選代表全部狀態）</span>
+                  <button onclick="setAdvFilterQuick('statuses', 'clear')" class="text-[11px] text-blue-600 hover:underline font-semibold">全部狀態</button>
+                </div>
+                <div id="advFilterStatusesBox" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+
+            <!-- 操作列：排除殘單、重設、匯出 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200">
+              <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                <input id="advExcludeCarryoverChk" type="checkbox" checked onchange="toggleAdvExcludeCarryover(this.checked)"
+                  class="rounded text-blue-600 focus:ring-blue-500" />
+                <span>排除跨月殘單與作廢（避免重複計數）</span>
+              </label>
+              <div class="flex items-center gap-2">
+                <button onclick="resetAdvQueryFilters()"
+                  class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+                  重設全部條件
+                </button>
+                <button onclick="exportAdvQueryExcel()"
+                  class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>匯出查詢結果</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 即時統計摘要 -->
+            <div id="advQueryResultSummary" class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2"></div>
+
+            <!-- 符合條件的訂單明細表 -->
+            <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-80 overflow-y-auto">
+              <table class="w-full text-xs text-left whitespace-nowrap table-sticky">
+                <thead class="bg-slate-100 text-slate-700 font-bold">
+                  <tr>
+                    <th class="px-2.5 py-2">月份</th>
+                    <th class="px-2.5 py-2">業代(實際)</th>
+                    <th class="px-2.5 py-2">狀態</th>
+                    <th class="px-2.5 py-2">車型 / 車色</th>
+                    <th class="px-2.5 py-2">車主</th>
+                    <th class="px-2.5 py-2">契編 / 訂單</th>
+                    <th class="px-2.5 py-2">車身 / 車牌</th>
+                    <th class="px-2.5 py-2">日期</th>
+                  </tr>
+                </thead>
+                <tbody id="advQueryResultTbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- 🔍 總結算資料健檢與對帳明細（可展開面板） -->
         <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 overflow-hidden">
           <button onclick="toggleHealthCheckPanel()"
@@ -994,6 +1096,14 @@ function doPost(e) {
     let summarySelectedSales = '';
     let summarySalesBasis = 'nominal';
     let showHealthCheck = false;
+    let showSummaryAdvQuery = true;
+    let advQueryFilters = {
+      sales: [],
+      models: [],
+      months: [],
+      statuses: [],
+      excludeCarryover: true
+    };
     let globalSearchScope = 'all';
     let autoSyncTimer = null;
     let confirmCallback = null;
@@ -2682,6 +2792,228 @@ function doPost(e) {
         </tr>`;
 
       document.getElementById('summaryRankingTbody').innerHTML = rankHtml;
+      renderSummaryAdvQuery();
+    }
+
+    // ---------- 年度總結算：進階多條件交叉查詢（業務 / 車型 / 月份 / 狀態多選） ----------
+    function toggleSummaryAdvQueryPanel() {
+      showSummaryAdvQuery = !showSummaryAdvQuery;
+      document.getElementById('summaryAdvQueryBody').classList.toggle('hidden', !showSummaryAdvQuery);
+      document.getElementById('summaryAdvQueryHint').textContent = showSummaryAdvQuery ? '收合' : '展開';
+      document.getElementById('summaryAdvQueryChevron').style.transform = showSummaryAdvQuery ? 'rotate(0deg)' : 'rotate(180deg)';
+    }
+
+    function toggleAdvFilterItem(type, value) {
+      const arr = advQueryFilters[type];
+      if (!Array.isArray(arr)) return;
+      const idx = arr.indexOf(value);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(value);
+      renderSummaryAdvQuery();
+    }
+
+    function setAdvFilterQuick(type, mode) {
+      if (mode === 'clear') {
+        advQueryFilters[type] = [];
+      } else if (type === 'months' && mode === 'h1') {
+        advQueryFilters.months = [0, 1, 2, 3, 4, 5];
+      } else if (type === 'months' && mode === 'h2') {
+        advQueryFilters.months = [6, 7, 8, 9, 10, 11];
+      }
+      renderSummaryAdvQuery();
+    }
+
+    function toggleAdvExcludeCarryover(checked) {
+      advQueryFilters.excludeCarryover = Boolean(checked);
+      renderSummaryAdvQuery();
+    }
+
+    function resetAdvQueryFilters() {
+      advQueryFilters.sales = [];
+      advQueryFilters.models = [];
+      advQueryFilters.months = [];
+      advQueryFilters.statuses = [];
+      advQueryFilters.excludeCarryover = true;
+      const chk = document.getElementById('advExcludeCarryoverChk');
+      if (chk) chk.checked = true;
+      renderSummaryAdvQuery();
+    }
+
+    function getAdvQueryData() {
+      const yData = yearlyData[currentRocYear] || {};
+      const salesSet = new Set(settings.salesList || []);
+      const modelSet = new Set(settings.modelList || []);
+      const matched = [];
+
+      for (let m = 0; m < 12; m++) {
+        (yData[m] || []).forEach(o => {
+          const sName = getEffectiveSales(o, summarySalesBasis);
+          const mName = getCleanModel(o);
+          if (sName && sName !== '(未填業代)') salesSet.add(sName);
+          if (mName && mName !== '(未填車型)') modelSet.add(mName);
+
+          if (advQueryFilters.excludeCarryover && (isCarryoverOrder(o) || isVoidOrder(o))) return;
+          if (advQueryFilters.months.length > 0 && !advQueryFilters.months.includes(m)) return;
+          if (advQueryFilters.sales.length > 0 && !advQueryFilters.sales.includes(sName)) return;
+          if (advQueryFilters.models.length > 0 && !advQueryFilters.models.includes(mName)) return;
+
+          const cat = getOrderStatCategory(o);
+          if (advQueryFilters.statuses.length > 0 && !advQueryFilters.statuses.includes(cat)) return;
+
+          matched.push({ monthIdx: m, order: o, effSales: sName, cleanModel: mName, statCat: cat });
+        });
+      }
+
+      return {
+        matched,
+        allSales: Array.from(salesSet).sort(),
+        allModels: Array.from(modelSet).sort()
+      };
+    }
+
+    function renderSummaryAdvQuery() {
+      const { matched, allSales, allModels } = getAdvQueryData();
+      const escArg = (v) => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+      // 1. 業務多選標籤
+      const salesBox = document.getElementById('advFilterSalesBox');
+      salesBox.innerHTML = allSales.length === 0
+        ? '<span class="text-slate-400">尚無業代資料</span>'
+        : allSales.map(s => {
+            const active = advQueryFilters.sales.includes(s);
+            return `<button onclick="toggleAdvFilterItem('sales', '${escArg(s)}')"
+              class="px-2.5 py-1 rounded-lg font-bold border transition ${
+                active ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+              }">${escapeHtml(s)}</button>`;
+          }).join('');
+
+      // 2. 車型多選標籤
+      const modelsBox = document.getElementById('advFilterModelsBox');
+      modelsBox.innerHTML = allModels.length === 0
+        ? '<span class="text-slate-400">尚無車型資料</span>'
+        : allModels.map(m => {
+            const active = advQueryFilters.models.includes(m);
+            return `<button onclick="toggleAdvFilterItem('models', '${escArg(m)}')"
+              class="px-2.5 py-1 rounded-lg font-bold border transition ${
+                active ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+              }">${escapeHtml(m)}</button>`;
+          }).join('');
+
+      // 3. 月份多選標籤
+      const monthsBox = document.getElementById('advFilterMonthsBox');
+      monthsBox.innerHTML = MONTHS.map((mName, idx) => {
+        const active = advQueryFilters.months.includes(idx);
+        return `<button onclick="toggleAdvFilterItem('months', ${idx})"
+          class="px-2.5 py-1 rounded-lg font-bold border transition ${
+            active ? 'bg-amber-500 text-white border-amber-500 shadow-xs' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+          }">${mName}</button>`;
+      }).join('');
+
+      // 4. 狀態多選標籤（對應 7 大獨立狀態）
+      const statusesBox = document.getElementById('advFilterStatusesBox');
+      statusesBox.innerHTML = STAT_DEFS.map(def => {
+        const active = advQueryFilters.statuses.includes(def.key);
+        return `<button onclick="toggleAdvFilterItem('statuses', '${def.key}')"
+          class="px-2.5 py-1 rounded-lg font-bold border transition ${
+            active ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+          }">${def.label}</button>`;
+      }).join('');
+
+      // 標頭徽章
+      const activeCondCnt =
+        (advQueryFilters.sales.length ? 1 : 0) +
+        (advQueryFilters.models.length ? 1 : 0) +
+        (advQueryFilters.months.length ? 1 : 0) +
+        (advQueryFilters.statuses.length ? 1 : 0);
+      document.getElementById('summaryAdvQueryBadge').textContent =
+        `符合 ${matched.length} 筆${activeCondCnt > 0 ? ` · 已套用 ${activeCondCnt} 類條件` : ''}`;
+
+      // 統計摘要列
+      const newCnt = matched.filter(x => !isDemoCar(x.order)).length;
+      const demoCnt = matched.length - newCnt;
+      const statCounts = {};
+      const modelCounts = {};
+      matched.forEach(x => {
+        statCounts[x.statCat] = (statCounts[x.statCat] || 0) + 1;
+        modelCounts[x.cleanModel] = (modelCounts[x.cleanModel] || 0) + 1;
+      });
+
+      const statPills = STAT_DEFS.filter(d => statCounts[d.key] > 0)
+        .map(d => `<span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-bold">${d.label} ${statCounts[d.key]}</span>`)
+        .join('');
+      const modelPills = Object.keys(modelCounts).sort((a, b) => modelCounts[b] - modelCounts[a])
+        .map(m => `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">${escapeHtml(m)} × ${modelCounts[m]}</span>`)
+        .join('');
+
+      document.getElementById('advQueryResultSummary').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-extrabold text-slate-900">
+            查詢結果合計：<span class="text-base text-blue-700">${matched.length}</span> 筆
+            <span class="text-slate-500 font-semibold ml-1">（新車 ${newCnt} / 領牌車 ${demoCnt} · 口徑：${summarySalesBasis === 'actual' ? '實際業務' : '帳面業代'}）</span>
+          </div>
+          <div class="flex flex-wrap gap-1">${statPills || '<span class="text-slate-400">無狀態分佈</span>'}</div>
+        </div>
+        ${modelPills ? `<div class="flex flex-wrap gap-1 pt-1.5 border-t border-slate-200/70">${modelPills}</div>` : ''}`;
+
+      // 明細表渲染
+      const tbody = document.getElementById('advQueryResultTbody');
+      if (matched.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">查無符合條件的訂單資料</td></tr>';
+      } else {
+        tbody.innerHTML = matched.map(({ monthIdx, order: o, effSales, cleanModel }) => {
+          const hasSwap = (o.actualSales || '').trim() && o.actualSales.trim() !== (o.sales || '').trim();
+          return `
+            <tr onclick="jumpFromGlobalSearch(${currentRocYear}, ${monthIdx}, '${o.id}')" class="hover:bg-blue-50/70 cursor-pointer transition">
+              <td class="px-2.5 py-2 font-bold text-slate-700">${MONTHS[monthIdx]}</td>
+              <td class="px-2.5 py-2 font-bold text-slate-900">
+                ${escapeHtml(effSales)}
+                ${hasSwap ? `<span class="ml-1 px-1 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px]">互掛</span>` : ''}
+              </td>
+              <td class="px-2.5 py-2"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status || '待配車')}</span></td>
+              <td class="px-2.5 py-2 font-bold text-blue-700">${escapeHtml(cleanModel)} <span class="font-normal text-slate-500">${escapeHtml(o.color || '')}</span>${isDemoCar(o) ? ' <span class="text-purple-700">(領)</span>' : ''}</td>
+              <td class="px-2.5 py-2 font-bold text-slate-900">${escapeHtml(o.customer || '')}</td>
+              <td class="px-2.5 py-2 font-mono text-[11px] text-slate-600">${escapeHtml([o.enterprise, o.orderNo].filter(Boolean).join(' / ') || '-')}</td>
+              <td class="px-2.5 py-2 font-mono text-[11px]">
+                ${o.vin ? `<span class="text-slate-600">${escapeHtml(o.vin.slice(-6))}</span>` : ''}
+                ${o.plate ? ` <span class="font-bold text-emerald-700">${escapeHtml(o.plate)}</span>` : (!o.vin ? '-' : '')}
+              </td>
+              <td class="px-2.5 py-2 text-slate-600">${escapeHtml(o.orderDate || '-')}</td>
+            </tr>`;
+        }).join('');
+      }
+      refreshIcons();
+    }
+
+    function exportAdvQueryExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel 元件尚未載入完成', 'error');
+        return;
+      }
+      const { matched } = getAdvQueryData();
+      if (matched.length === 0) {
+        showToast('目前沒有符合條件的資料可匯出', 'info');
+        return;
+      }
+      try {
+        const rows = [['月份', ...EXCEL_HEADERS]];
+        matched.forEach(({ monthIdx, order: o }) => {
+          rows.push([
+            MONTHS[monthIdx],
+            o.sales||'', o.actualSales||'', o.note||'', o.status||'', o.model||'', o.color||'',
+            o.customer||'', o.enterprise||'', o.orderNo||'', o.vin||'', o.plate||'',
+            o.insurance||'', o.insuranceAmt||'', o.paymentType||'', o.loan||'', o.appInstall||'',
+            o.warranty||'', o.returnPlate||'', o.source||'', o.remark||'',
+            o.orderDate||'', o.regDate||'', o.deliveryDate||'', o.deposit||'', o.depositMethod||'', o.proxyTransfer||''
+          ]);
+        });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), '多條件查詢結果');
+        XLSX.writeFile(wb, `${currentRocYear}鳳山所_進階查詢結果.xlsx`);
+        showToast(`已匯出 ${matched.length} 筆查詢結果！`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('匯出失敗', 'error');
+      }
     }
 
     function jumpToMonth(mIdx) {
