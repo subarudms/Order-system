@@ -602,9 +602,21 @@
             <select id="f_model" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">車色 (F 欄)</label>
-            <input id="f_color" type="text" placeholder="例：白、灰、雙色黑頂"
-              class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-bold text-slate-600">車色 (F 欄)</label>
+              <button type="button" onclick="toggleQuickAddOption('color')"
+                class="text-[11px] font-bold text-blue-600 hover:text-blue-800 px-1.5 py-0.5 rounded-md hover:bg-blue-50 transition">
+                ＋新增
+              </button>
+            </div>
+            <select id="f_color" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            <div id="quickAdd_color" class="hidden mt-1.5 flex gap-1.5">
+              <input id="quickAddInput_color" type="text" placeholder="輸入新車色"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); confirmQuickAddOption('color'); }"
+                class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" onclick="confirmQuickAddOption('color')"
+                class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0">加入</button>
+            </div>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">車主 (G 欄) *</label>
@@ -694,9 +706,21 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">來源 (S 欄)</label>
-            <input id="f_source" type="text" placeholder="展間 / 網路 / 舊客"
-              class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-bold text-slate-600">來源 (S 欄)</label>
+              <button type="button" onclick="toggleQuickAddOption('source')"
+                class="text-[11px] font-bold text-blue-600 hover:text-blue-800 px-1.5 py-0.5 rounded-md hover:bg-blue-50 transition">
+                ＋新增
+              </button>
+            </div>
+            <select id="f_source" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            <div id="quickAdd_source" class="hidden mt-1.5 flex gap-1.5">
+              <input id="quickAddInput_source" type="text" placeholder="輸入新來源"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); confirmQuickAddOption('source'); }"
+                class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" onclick="confirmQuickAddOption('source')"
+                class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shrink-0">加入</button>
+            </div>
           </div>
         </div>
 
@@ -1021,6 +1045,8 @@
       adminPassword: '8888',
       salesList: [], // 留空，由您於後台自行新增或匯入自動建立
       modelList: [], // 留空，由您於後台自行新增或匯入自動建立
+      colorList: ['白','黑','灰','銀','藍','紅','雙色黑頂','雙色白頂'],
+      sourceList: ['展間','網路','舊客','介紹','電話','活動'],
       insuranceList: ['富邦產險','國泰產險','新安東京','明台產險','和泰產險','乙式全險','丙式車體','自理'],
       loanList: ['現金','台新銀行','中租迪和','和潤企業','裕融企業','匯豐銀行','聯邦銀行','遠東商銀'],
       statusList: ['待配車','已配車','可領牌','送領牌','已領牌','已交車','問題','作廢','退訂','退購','不可'],
@@ -2247,9 +2273,46 @@ function doPost(e) {
       fill('f_note', settings.noteList);
       fill('f_status', settings.statusList);
       fill('f_model', settings.modelList, settings.modelList.length ? '(請選擇車型)' : '(請先至右上角⚙後台新增車型)');
+      fill('f_color', settings.colorList || DEFAULT_SETTINGS.colorList, '(未選)');
+      fill('f_source', settings.sourceList || DEFAULT_SETTINGS.sourceList, '(未選)');
       fill('f_loan', settings.loanList, '(未選)');
       fill('f_insurance', settings.insuranceList, '(未選)');
       document.getElementById('f_monthIdx').innerHTML = MONTHS.map((m, i) => `<option value="${i}">${m}</option>`).join('');
+    }
+
+    // 訂單表單內即時新增車色 / 來源選項
+    function toggleQuickAddOption(field) {
+      const box = document.getElementById('quickAdd_' + field);
+      const input = document.getElementById('quickAddInput_' + field);
+      if (!box || !input) return;
+      const willShow = box.classList.contains('hidden');
+      box.classList.toggle('hidden', !willShow);
+      if (willShow) {
+        input.value = '';
+        setTimeout(() => input.focus(), 50);
+      }
+    }
+
+    function confirmQuickAddOption(field) {
+      const input = document.getElementById('quickAddInput_' + field);
+      const box = document.getElementById('quickAdd_' + field);
+      const val = (input && input.value ? input.value : '').trim();
+      if (!val) {
+        showToast(field === 'color' ? '請輸入車色名稱' : '請輸入來源名稱', 'info');
+        return;
+      }
+      const listKey = field === 'color' ? 'colorList' : 'sourceList';
+      if (!Array.isArray(settings[listKey])) {
+        settings[listKey] = [...(DEFAULT_SETTINGS[listKey] || [])];
+      }
+      if (!settings[listKey].includes(val)) {
+        settings[listKey].push(val);
+        saveData();
+      }
+      ensureSelectValue('f_' + field, val);
+      if (box) box.classList.add('hidden');
+      if (input) input.value = '';
+      showToast(`已新增並套用「${val}」`, 'success');
     }
 
     function ensureSelectValue(id, val) {
@@ -2268,6 +2331,8 @@ function doPost(e) {
       const btnDel = document.getElementById('btnDeleteOrder');
       document.getElementById('orderFormScroll').scrollTop = 0;
       document.getElementById('f_customer').classList.remove('border-rose-500', 'ring-2', 'ring-rose-300');
+      document.getElementById('quickAdd_color').classList.add('hidden');
+      document.getElementById('quickAdd_source').classList.add('hidden');
 
       if (orderId) {
         const ord = (monthlyData[currentMonthIdx] || []).find(o => o.id === orderId);
@@ -2282,7 +2347,7 @@ function doPost(e) {
         document.getElementById('f_monthIdx').value = String(currentMonthIdx);
         document.getElementById('f_isCarryover').checked = Boolean(ord.isCarryover);
         ensureSelectValue('f_model', ord.model);
-        document.getElementById('f_color').value = ord.color || '';
+        ensureSelectValue('f_color', ord.color);
         document.getElementById('f_customer').value = ord.customer || '';
         document.getElementById('f_enterprise').value = ord.enterprise || '';
         document.getElementById('f_orderNo').value = ord.orderNo || '';
@@ -2298,7 +2363,7 @@ function doPost(e) {
         ensureSelectValue('f_appInstall', ord.appInstall);
         ensureSelectValue('f_warranty', ord.warranty);
         ensureSelectValue('f_returnPlate', ord.returnPlate);
-        document.getElementById('f_source').value = ord.source || '';
+        ensureSelectValue('f_source', ord.source);
         document.getElementById('f_deposit').value = ord.deposit || '';
         ensureSelectValue('f_depositMethod', ord.depositMethod);
         ensureSelectValue('f_proxyTransfer', ord.proxyTransfer);
@@ -3606,6 +3671,10 @@ function doPost(e) {
               if (ord.sales && !invalidSalesPattern.test(ord.sales) && !settings.salesList.includes(ord.sales)) settings.salesList.push(ord.sales);
               if (ord.actualSales && !invalidSalesPattern.test(ord.actualSales) && !settings.salesList.includes(ord.actualSales)) settings.salesList.push(ord.actualSales);
               if (ord.model && !settings.modelList.includes(ord.model)) settings.modelList.push(ord.model);
+              if (!Array.isArray(settings.colorList)) settings.colorList = [...DEFAULT_SETTINGS.colorList];
+              if (ord.color && !settings.colorList.includes(ord.color)) settings.colorList.push(ord.color);
+              if (!Array.isArray(settings.sourceList)) settings.sourceList = [...DEFAULT_SETTINGS.sourceList];
+              if (ord.source && !settings.sourceList.includes(ord.source)) settings.sourceList.push(ord.source);
               if (ord.insurance && !settings.insuranceList.includes(ord.insurance)) settings.insuranceList.push(ord.insurance);
               if (ord.loan && !settings.loanList.includes(ord.loan)) settings.loanList.push(ord.loan);
               if (ord.status && !settings.statusList.includes(ord.status)) settings.statusList.push(ord.status);
@@ -3715,6 +3784,8 @@ function doPost(e) {
     const ADMIN_LIST_DEFS = [
       { key: 'salesList', title: '業代名單 (A 欄 / B 欄實際業務)', placeholder: '輸入新業代姓名' },
       { key: 'modelList', title: '車型名單 (E 欄)', placeholder: '輸入新車型名稱' },
+      { key: 'colorList', title: '車色選項 (F 欄)', placeholder: '例：白、雙色黑頂' },
+      { key: 'sourceList', title: '來源選項 (S 欄)', placeholder: '例：展間、網路、舊客' },
       { key: 'statusList', title: '訂單狀態選項 (D 欄)', placeholder: '例：送領牌、退購' },
       { key: 'noteList', title: '註記選項 (C 欄)', placeholder: '例：新車殘單、已配車' },
       { key: 'insuranceList', title: '保險公司 / 保險選項 (L 欄)', placeholder: '輸入保險公司或險種' },
