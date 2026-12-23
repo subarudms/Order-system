@@ -392,7 +392,7 @@
               <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
                 <input id="advExcludeCarryoverChk" type="checkbox" checked onchange="toggleAdvExcludeCarryover(this.checked)"
                   class="rounded text-blue-600 focus:ring-blue-500" />
-                <span>排除跨月殘單與作廢（避免重複計數）</span>
+                <span>自動扣除跨月重複訂單並排除作廢（同客戶／契編／訂單號跨月只歸算 1 張，取最新進度）</span>
               </label>
               <div class="flex items-center gap-2">
                 <button onclick="resetAdvQueryFilters()"
@@ -1301,6 +1301,19 @@ function doPost(e) {
     // ==========================================
     // 5. 年度總結算精準去重引擎（跨月去重 + 健檢明細）
     // ==========================================
+    // 統一取得訂單標準化去重識別鍵（訂單號 / 契編 / 客戶+車型+車色，不分大小寫與空白橫線）
+    function getOrderDedupKeys(o) {
+      const normOrderNo = String((o && o.orderNo) || '').trim().toUpperCase().replace(/[\s\-_]/g, '');
+      const normEnt = String((o && o.enterprise) || '').trim().toUpperCase().replace(/[\s\-_]/g, '');
+      const normCust = String((o && o.customer) || '').trim().replace(/\s+/g, '').toLowerCase();
+      const normModel = getCleanModel(o).trim().replace(/\s+/g, '').toLowerCase();
+      const normColor = String((o && o.color) || '').trim().replace(/\s+/g, '').toLowerCase();
+      const custVehKey = (normCust && normCust !== '(未填車主)')
+        ? `${normCust}__${normModel}__${normColor}`
+        : '';
+      return { normOrderNo, normEnt, custVehKey };
+    }
+
     function createEmptyBucket() {
       return { newOrd: 0, demoOrd: 0, newReg: 0, demoReg: 0, newCan: 0, demoCan: 0 };
     }
@@ -1357,6 +1370,7 @@ function doPost(e) {
       const seenEnterprise = new Map();
       const seenCustomerVehicle = new Map();
       const seenRegKey = new Map();
+      const seenCanKey = new Map();
 
       for (let m = 0; m < 12; m++) {
         const list = yData[m] || [];
@@ -1372,53 +1386,55 @@ function doPost(e) {
             return;
           }
 
-          const normOrderNo = String(o.orderNo || '').trim().toUpperCase().replace(/\s+/g, '');
-          const normEnt = String(o.enterprise || '').trim().toUpperCase().replace(/\s+/g, '');
-          const normCust = String(o.customer || '').trim().replace(/\s+/g, '');
-          const normColor = String(o.color || '').trim().replace(/\s+/g, '');
-          const custVehKey = (normCust && normCust !== '(未填車主)')
-            ? `${normCust}__${mName}__${normColor}`
-            : '';
+          const { normOrderNo, normEnt, custVehKey } = getOrderDedupKeys(o);
 
-          // 1. 收訂與退訂計數（排除殘單，並跨月去重）
+          // 判斷是否已於前月（或同月較前筆）出現過同一組訂單
+          let dupReason = '';
+          if (normOrderNo && seenOrderNo.has(normOrderNo)) {
+            dupReason = `訂單編號 ${normOrderNo} 與${MONTHS[seenOrderNo.get(normOrderNo)]}重複`;
+          } else if (normEnt && seenEnterprise.has(normEnt)) {
+            dupReason = `契編 ${normEnt} 與${MONTHS[seenEnterprise.get(normEnt)]}重複`;
+          } else if (custVehKey && seenCustomerVehicle.has(custVehKey)) {
+            dupReason = `同客戶/同車型/同車色 與${MONTHS[seenCustomerVehicle.get(custVehKey)]}重複`;
+          }
+
+          // 1. 收訂計數（排除殘單，並將跨月同單號/契編/同客戶同車型車色自動歸算為 1 張）
           if (isCarryoverOrder(o)) {
             audit.excludedCarryover++;
+            // 同步登記識別鍵，避免上年度結轉殘單在後續月份領牌時被誤計為新收訂
+            if (normOrderNo && !seenOrderNo.has(normOrderNo)) seenOrderNo.set(normOrderNo, m);
+            if (normEnt && !seenEnterprise.has(normEnt)) seenEnterprise.set(normEnt, m);
+            if (custVehKey && !seenCustomerVehicle.has(custVehKey)) seenCustomerVehicle.set(custVehKey, m);
+          } else if (dupReason) {
+            audit.dedupedOrders++;
+            audit.anomalies.push({
+              label: '跨月重複已扣除',
+              customer: o.customer || '(未填車主)',
+              detail: `${MONTHS[m]} · ${dupReason}（自動歸算為 1 張）`,
+              monthIdx: m,
+              orderId: o.id
+            });
           } else {
-            let dupReason = '';
-            if (normOrderNo && seenOrderNo.has(normOrderNo)) {
-              dupReason = `訂單編號 ${normOrderNo} 與${MONTHS[seenOrderNo.get(normOrderNo)]}重複`;
-            } else if (normEnt && seenEnterprise.has(normEnt)) {
-              dupReason = `契編 ${normEnt} 與${MONTHS[seenEnterprise.get(normEnt)]}重複`;
-            } else if (custVehKey && seenCustomerVehicle.has(custVehKey)) {
-              dupReason = `同客戶/同車型/同車色 與${MONTHS[seenCustomerVehicle.get(custVehKey)]}重複`;
-            }
+            if (normOrderNo) seenOrderNo.set(normOrderNo, m);
+            if (normEnt) seenEnterprise.set(normEnt, m);
+            if (custVehKey) seenCustomerVehicle.set(custVehKey, m);
+            addMetric(sName, mName, m, demo ? 'demoOrd' : 'newOrd');
+          }
 
-            if (dupReason) {
-              audit.dedupedOrders++;
-              audit.anomalies.push({
-                label: '跨月重複已合併',
-                customer: o.customer || '(未填車主)',
-                detail: `${MONTHS[m]} · ${dupReason}（自動歸為 1 組）`,
-                monthIdx: m,
-                orderId: o.id
-              });
-            } else {
-              if (normOrderNo) seenOrderNo.set(normOrderNo, m);
-              if (normEnt) seenEnterprise.set(normEnt, m);
-              if (custVehKey) seenCustomerVehicle.set(custVehKey, m);
-
-              addMetric(sName, mName, m, demo ? 'demoOrd' : 'newOrd');
-              if (cat === 'cancelled') {
-                addMetric(sName, mName, m, demo ? 'demoCan' : 'newCan');
-              }
+          // 2. 退訂計數（獨立跨月去重，確保 1 月下訂、3 月退訂時仍準確計入 1 筆退訂）
+          if (cat === 'cancelled') {
+            const canKey = normOrderNo ? `O:${normOrderNo}` : (normEnt ? `E:${normEnt}` : (custVehKey ? `C:${custVehKey}` : ''));
+            if (!canKey || !seenCanKey.has(canKey)) {
+              if (canKey) seenCanKey.set(canKey, m);
+              addMetric(sName, mName, m, demo ? 'demoCan' : 'newCan');
             }
           }
 
-          // 2. 領牌計數（跨月依車牌 / 車身 / 訂單編號去重）
+          // 3. 領牌計數（跨月依車牌 / 車身 / 訂單編號 / 契編去重）
           if (cat === 'registered') {
             const normPlate = isValidPlate(o.plate) ? String(o.plate).trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
             const normVin = String(o.vin || '').trim().toUpperCase().replace(/\s+/g, '');
-            const regKey = normPlate ? `P:${normPlate}` : (normVin.length >= 4 ? `V:${normVin}` : (normOrderNo ? `O:${normOrderNo}` : ''));
+            const regKey = normPlate ? `P:${normPlate}` : (normVin.length >= 4 ? `V:${normVin}` : (normOrderNo ? `O:${normOrderNo}` : (normEnt ? `E:${normEnt}` : '')));
 
             if (regKey && seenRegKey.has(regKey)) {
               audit.dedupedRegs++;
@@ -2487,16 +2503,22 @@ function doPost(e) {
       const currList = monthlyData[currentMonthIdx] || [];
       const combinedPool = [...prevList, ...currList];
 
-      // 依非空 orderNo 去重並排除作廢
+      // 依訂單編號 / 契編 / 同客戶同車型車色跨月去重並排除作廢
       const seenOrderNo = new Set();
+      const seenEnterprise = new Set();
+      const seenCustVeh = new Set();
       const cycleOrders = [];
       combinedPool.forEach(o => {
         if (isVoidOrder(o)) return;
-        const normNo = String(o.orderNo || '').trim().toUpperCase().replace(/\s+/g, '');
-        if (normNo) {
-          if (seenOrderNo.has(normNo)) return;
-          seenOrderNo.add(normNo);
+        const { normOrderNo, normEnt, custVehKey } = getOrderDedupKeys(o);
+        if ((normOrderNo && seenOrderNo.has(normOrderNo)) ||
+            (normEnt && seenEnterprise.has(normEnt)) ||
+            (custVehKey && seenCustVeh.has(custVehKey))) {
+          return;
         }
+        if (normOrderNo) seenOrderNo.add(normOrderNo);
+        if (normEnt) seenEnterprise.add(normEnt);
+        if (custVehKey) seenCustVeh.add(custVehKey);
         const d = parseOrderDate(o.orderDate, currentRocYear);
         if (d && d >= startDate && d <= endDate) {
           cycleOrders.push({ order: o, date: d });
@@ -2908,8 +2930,10 @@ function doPost(e) {
       const yData = yearlyData[currentRocYear] || {};
       const salesSet = new Set(settings.salesList || []);
       const modelSet = new Set(settings.modelList || []);
-      const matched = [];
+      const rawMatched = [];
+      let dedupedCount = 0;
 
+      // 1. 先收集所選月份區間內的所有訂單（並蒐集下拉選項）
       for (let m = 0; m < 12; m++) {
         (yData[m] || []).forEach(o => {
           const sName = getEffectiveSales(o, summarySalesBasis);
@@ -2917,27 +2941,78 @@ function doPost(e) {
           if (sName && sName !== '(未填業代)') salesSet.add(sName);
           if (mName && mName !== '(未填車型)') modelSet.add(mName);
 
-          if (advQueryFilters.excludeCarryover && (isCarryoverOrder(o) || isVoidOrder(o))) return;
+          if (advQueryFilters.excludeCarryover && isVoidOrder(o)) return;
           if (advQueryFilters.months.length > 0 && !advQueryFilters.months.includes(m)) return;
-          if (advQueryFilters.sales.length > 0 && !advQueryFilters.sales.includes(sName)) return;
-          if (advQueryFilters.models.length > 0 && !advQueryFilters.models.includes(mName)) return;
 
-          const cat = getOrderStatCategory(o);
-          if (advQueryFilters.statuses.length > 0 && !advQueryFilters.statuses.includes(cat)) return;
-
-          matched.push({ monthIdx: m, order: o, effSales: sName, cleanModel: mName, statCat: cat });
+          rawMatched.push({ monthIdx: m, order: o, effSales: sName, cleanModel: mName, statCat: getOrderStatCategory(o), mergedMonths: [m] });
         });
       }
 
+      // 2. 若啟用「自動扣除跨月重複訂單」，將同訂單編號 / 契編 / 同客戶+車型+車色合併為 1 張（保留最新月份進度）
+      let pool = rawMatched;
+      if (advQueryFilters.excludeCarryover) {
+        const mergedList = [];
+        const mapOrderNo = new Map();
+        const mapEnt = new Map();
+        const mapCustVeh = new Map();
+
+        rawMatched.forEach(item => {
+          const { normOrderNo, normEnt, custVehKey } = getOrderDedupKeys(item.order);
+          let existingIdx = -1;
+          if (normOrderNo && mapOrderNo.has(normOrderNo)) existingIdx = mapOrderNo.get(normOrderNo);
+          else if (normEnt && mapEnt.has(normEnt)) existingIdx = mapEnt.get(normEnt);
+          else if (custVehKey && mapCustVeh.has(custVehKey)) existingIdx = mapCustVeh.get(custVehKey);
+
+          if (existingIdx >= 0) {
+            dedupedCount++;
+            const prev = mergedList[existingIdx];
+            const prevMonths = prev.mergedMonths.includes(item.monthIdx)
+              ? prev.mergedMonths
+              : [...prev.mergedMonths, item.monthIdx];
+            // 以較新月份的資料為主，若新月份缺少收單日則補回最早收單日
+            const mergedOrder = Object.assign({}, prev.order, item.order, {
+              orderDate: item.order.orderDate || prev.order.orderDate
+            });
+            mergedList[existingIdx] = {
+              monthIdx: item.monthIdx,
+              order: mergedOrder,
+              effSales: item.effSales,
+              cleanModel: item.cleanModel,
+              statCat: getOrderStatCategory(mergedOrder),
+              mergedMonths: prevMonths
+            };
+            if (normOrderNo) mapOrderNo.set(normOrderNo, existingIdx);
+            if (normEnt) mapEnt.set(normEnt, existingIdx);
+            if (custVehKey) mapCustVeh.set(custVehKey, existingIdx);
+          } else {
+            const newIdx = mergedList.length;
+            mergedList.push(item);
+            if (normOrderNo) mapOrderNo.set(normOrderNo, newIdx);
+            if (normEnt) mapEnt.set(normEnt, newIdx);
+            if (custVehKey) mapCustVeh.set(custVehKey, newIdx);
+          }
+        });
+        pool = mergedList;
+      }
+
+      // 3. 套用業務、車型、狀態多選條件
+      const matched = pool.filter(item => {
+        if (advQueryFilters.sales.length > 0 && !advQueryFilters.sales.includes(item.effSales)) return false;
+        if (advQueryFilters.models.length > 0 && !advQueryFilters.models.includes(item.cleanModel)) return false;
+        if (advQueryFilters.statuses.length > 0 && !advQueryFilters.statuses.includes(item.statCat)) return false;
+        return true;
+      });
+
       return {
         matched,
+        dedupedCount,
         allSales: Array.from(salesSet).sort(),
         allModels: Array.from(modelSet).sort()
       };
     }
 
     function renderSummaryAdvQuery() {
-      const { matched, allSales, allModels } = getAdvQueryData();
+      const { matched, dedupedCount, allSales, allModels } = getAdvQueryData();
       const escArg = (v) => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
       // 1. 業務多選標籤
@@ -3014,7 +3089,7 @@ function doPost(e) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="font-extrabold text-slate-900">
             查詢結果合計：<span class="text-base text-blue-700">${matched.length}</span> 筆
-            <span class="text-slate-500 font-semibold ml-1">（新車 ${newCnt} / 領牌車 ${demoCnt} · 口徑：${summarySalesBasis === 'actual' ? '實際業務' : '帳面業代'}）</span>
+            <span class="text-slate-500 font-semibold ml-1">（新車 ${newCnt} / 領牌車 ${demoCnt} · 口徑：${summarySalesBasis === 'actual' ? '實際業務' : '帳面業代'}${dedupedCount > 0 ? ` · 已自動扣除跨月重複 ${dedupedCount} 筆` : ''}）</span>
           </div>
           <div class="flex flex-wrap gap-1">${statPills || '<span class="text-slate-400">無狀態分佈</span>'}</div>
         </div>
@@ -3025,11 +3100,14 @@ function doPost(e) {
       if (matched.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">查無符合條件的訂單資料</td></tr>';
       } else {
-        tbody.innerHTML = matched.map(({ monthIdx, order: o, effSales, cleanModel }) => {
+        tbody.innerHTML = matched.map(({ monthIdx, order: o, effSales, cleanModel, mergedMonths }) => {
           const hasSwap = (o.actualSales || '').trim() && o.actualSales.trim() !== (o.sales || '').trim();
+          const spanBadge = (mergedMonths && mergedMonths.length > 1)
+            ? `<div class="text-[10px] font-bold text-indigo-700 mt-0.5">跨${mergedMonths.length}月歸1張 (${mergedMonths.map(i => MONTHS[i]).join('→')})</div>`
+            : '';
           return `
             <tr onclick="jumpFromGlobalSearch(${currentRocYear}, ${monthIdx}, '${o.id}')" class="hover:bg-blue-50/70 cursor-pointer transition">
-              <td class="px-2.5 py-2 font-bold text-slate-700">${MONTHS[monthIdx]}</td>
+              <td class="px-2.5 py-2 font-bold text-slate-700">${MONTHS[monthIdx]}${spanBadge}</td>
               <td class="px-2.5 py-2 font-bold text-slate-900">
                 ${escapeHtml(effSales)}
                 ${hasSwap ? `<span class="ml-1 px-1 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px]">互掛</span>` : ''}
