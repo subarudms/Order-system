@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>115鳳山所訂單資料管理系統｜正式雲端同步版</title>
+  <title>鳳山所訂單資料管理系統｜正式雲端同步版</title>
 
   <!-- 手機桌面 APP 圖示 -->
   <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
@@ -598,13 +598,13 @@
           </div>
         </div>
 
-        <label class="flex items-center gap-2 text-xs font-bold text-amber-800 bg-amber-50 px-3 py-2 rounded-xl border border-amber-200 cursor-pointer select-none">
+        <label class="flex items-center gap-2 text-xs font-bold text-amber-800 bg-amber-50/80 border border-amber-200 px-3 py-2 rounded-xl cursor-pointer select-none">
           <input id="f_isCarryover" type="checkbox" class="rounded text-amber-600 focus:ring-amber-500" />
-          <span>此筆為「跨月殘單 / 轉入案件」（總結算時不重複計入本月新收訂）</span>
+          <span>此筆為上月結轉殘單（年度總結算自動去重，不重複計入新收訂）</span>
         </label>
 
-        <!-- 車型(E)、車色(F)、車主(G) -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+        <!-- 車型(E)、車色(F)、車主(G)、領照名稱(AA) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">車型 (E 欄)</label>
             <select id="f_model" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
@@ -629,6 +629,17 @@
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">車主 (G 欄) *</label>
             <input id="f_customer" type="text" placeholder="請輸入車主姓名" oninput="this.classList.remove('border-rose-500','ring-2','ring-rose-300')"
+              class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-bold text-slate-600">領照名稱 (AA 欄)</label>
+              <button type="button" onclick="copyCustomerToLicensee()"
+                class="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition">
+                同車主
+              </button>
+            </div>
+            <input id="f_licenseeName" type="text" placeholder="若與車主不同請填寫領照人"
               class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
         </div>
@@ -783,6 +794,36 @@
           <label class="block text-xs font-bold text-slate-600 mb-1">備註 (T 欄)</label>
           <textarea id="f_remark" rows="2" placeholder="配件、對保進度、領牌文件等備註..."
             class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <!-- 📎 客戶附件（圖片 / PDF） -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="paperclip" class="w-4 h-4 text-blue-600"></i>
+              <span>客戶附件（圖片 / PDF）</span>
+              <span id="modalAttachmentCount" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0 份</span>
+            </label>
+            <button type="button" onclick="document.getElementById('f_attachmentInput').click()"
+              class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs flex items-center gap-1 transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> 選擇檔案
+            </button>
+          </div>
+
+          <input id="f_attachmentInput" type="file" accept="image/*,.pdf,application/pdf" multiple class="hidden"
+            onchange="handleAttachmentFilesSelected(this.files)" />
+
+          <div id="attachmentDropZone"
+            onclick="document.getElementById('f_attachmentInput').click()"
+            ondragover="event.preventDefault(); this.classList.add('border-blue-500','bg-blue-50/70');"
+            ondragleave="this.classList.remove('border-blue-500','bg-blue-50/70');"
+            ondrop="handleAttachmentDrop(event)"
+            class="border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-2xl p-3.5 text-center cursor-pointer bg-slate-50/80 transition">
+            <p class="text-xs font-bold text-slate-700">點擊拍照／選取相簿／PDF，或拖曳檔案至此處上傳</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">圖片自動壓縮加速載入 · 支援多檔選取 · 安全儲存於本機 IndexedDB 與 Google Drive</p>
+          </div>
+
+          <div id="modalAttachmentsList" class="space-y-2"></div>
         </div>
       </div>
 
@@ -953,16 +994,17 @@
     <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden animate-fade">
       <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
-          <i data-lucide="shield-check" class="w-5 h-5 text-amber-400"></i>
-          <h3 class="font-bold text-base">營業所後台設定</h3>
+          <i data-lucide="settings" class="w-5 h-5 text-amber-400"></i>
+          <h3 class="font-bold text-base">營業所後台設定（名單與年度管理）</h3>
         </div>
         <button onclick="closeAdminModal()" class="p-1.5 rounded-xl hover:bg-slate-800 text-slate-300">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
+      <!-- 密碼驗證畫面 -->
       <div id="adminLoginView" class="p-6 space-y-4 text-center">
-        <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-700">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center mx-auto">
           <i data-lucide="lock" class="w-6 h-6"></i>
         </div>
         <div>
@@ -970,38 +1012,104 @@
           <p class="text-xs text-slate-500 mt-1">預設密碼為 <span class="font-mono font-bold text-slate-800">8888</span></p>
         </div>
         <div class="max-w-xs mx-auto flex gap-2">
-          <input id="adminPwdInput" type="password" placeholder="輸入密碼" onkeydown="if(event.key==='Enter') verifyAdminPwd()"
-            class="flex-1 px-3 py-2.5 text-center font-mono text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
-          <button onclick="verifyAdminPwd()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs">進入</button>
+          <input id="adminPwdInput" type="password" placeholder="輸入密碼"
+            onkeydown="if(event.key==='Enter') verifyAdminPwd()"
+            class="flex-1 px-3.5 py-2.5 text-center font-mono text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <button onclick="verifyAdminPwd()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white font-bold text-xs transition">
+            解鎖
+          </button>
         </div>
       </div>
 
-      <div id="adminPanelView" class="hidden p-4 sm:p-5 overflow-y-auto space-y-5 text-sm">
-        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h4 class="font-bold text-xs text-amber-900">新增年度 / 跨年殘單結轉</h4>
-            <p class="text-[11px] text-amber-800">新增民國年度（例：116），可選擇將目前年度十二月未領牌殘單一併轉入新年度一月</p>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <input id="newYearInput" type="number" placeholder="例: 116" class="w-20 px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg font-bold" />
-            <button onclick="addNewRocYear(false)" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs">建立空白年</button>
-            <button onclick="addNewRocYear(true)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs">建立並轉殘單</button>
+      <!-- 後台管理主畫面 -->
+      <div id="adminPanelView" class="hidden p-4 sm:p-5 overflow-y-auto space-y-4 text-sm">
+        <!-- 新增年度 -->
+        <div class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2.5">
+          <h4 class="font-bold text-xs text-blue-900">📅 年度管理（支援 114 / 115 / 116 多年度並存）</h4>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="newYearInput" type="number" min="100" max="200" placeholder="輸入民國年，如 116"
+              class="w-40 px-3 py-2 text-xs bg-white border border-blue-200 rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button onclick="addNewRocYear(false)"
+              class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition">
+              建立空白年
+            </button>
+            <button onclick="addNewRocYear(true)"
+              class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition">
+              建立並結轉12月殘單
+            </button>
           </div>
         </div>
 
-        <div id="adminListsContainer" class="space-y-4"></div>
+        <!-- 動態下拉名單管理 -->
+        <div id="adminListsContainer" class="space-y-3"></div>
 
-        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <input id="changePwdInput" type="password" placeholder="新密碼" class="w-28 px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg" />
-            <button onclick="changeAdminPwd()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">修改密碼</button>
+        <!-- 密碼修改與清空年度 -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <input id="changePwdInput" type="password" placeholder="修改後台密碼(至少4碼)"
+              class="w-44 px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button onclick="changeAdminPwd()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs">
+              更新密碼
+            </button>
           </div>
-          <button onclick="resetDemoDataPrompt()" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs">
-            清空目前年度訂單資料
+          <button onclick="resetDemoDataPrompt()"
+            class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition">
+            清空目前年度訂單
           </button>
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- ==================== 視窗 6：客戶附件快速預覽視窗 ==================== -->
+  <div id="quickAttachmentsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[85vh] flex flex-col overflow-hidden animate-fade">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="paperclip" class="w-5 h-5 text-amber-400 shrink-0"></i>
+          <div class="min-w-0">
+            <h3 id="quickAttTitle" class="font-bold text-sm sm:text-base truncate">客戶附件</h3>
+            <p id="quickAttSub" class="text-[11px] text-slate-300 truncate"></p>
+          </div>
+        </div>
+        <button onclick="closeQuickAttachmentsModal()" class="p-1.5 rounded-xl hover:bg-slate-800 text-slate-300">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="quickAttList" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+        <button id="btnQuickAttEditOrder" onclick="" class="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition">
+          進入編輯 / 新增附件
+        </button>
+        <button onclick="closeQuickAttachmentsModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 視窗 7：全螢幕圖片 / PDF 檔案預覽燈箱 ==================== -->
+  <div id="filePreviewModal" class="hidden fixed inset-0 z-[65] bg-slate-950/90 backdrop-blur-xs flex flex-col overflow-hidden animate-fade">
+    <div class="px-4 py-3 bg-slate-900/95 text-white flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
+      <div class="min-w-0">
+        <h4 id="filePreviewName" class="font-bold text-xs sm:text-sm truncate">檔案預覽</h4>
+        <p id="filePreviewMeta" class="text-[11px] text-slate-400 truncate"></p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <a id="filePreviewOpenTab" href="#" target="_blank" rel="noopener noreferrer"
+          class="hidden px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs items-center gap-1 transition">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> 新分頁
+        </a>
+        <button id="filePreviewDownloadBtn" onclick=""
+          class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> 下載
+        </button>
+        <button onclick="closeFilePreview()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+    <div id="filePreviewBody" class="flex-1 overflow-auto flex items-center justify-center p-3 sm:p-6"></div>
   </div>
 
   <!-- ==================== 通用確認對話框（取代 confirm） ==================== -->
@@ -1035,11 +1143,11 @@
     const DEFAULT_ROC_YEAR = 115;
     const DEFAULT_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbz6wAMLuXymJpKmAamVKt8dGDXoGL8xui7_iJ1Y6YH23Jh2-Xz_qdsmqtGxc0nWJytavg/exec';
 
-    // 您的標準 A~Z 26 欄欄位順序（Google 試算表與 Excel 1:1 同步）
+    // 您的標準 A~Z 26 欄欄位順序（Google 試算表與 Excel 1:1 同步）＋ AA 領照名稱 ＋ AB 附件數
     const EXCEL_HEADERS = [
       '業代名稱','實際業務','註','狀態','車型','車色','車主','契編','訂單','車身','車牌',
       '保險','保險金額','購買方式','貸款公司','APP安裝','保證書','是否回牌','來源','備註',
-      '日期','預計領牌日期','交期','訂金','入款方式','是否代匯'
+      '日期','預計領牌日期','交期','訂金','入款方式','是否代匯','領照名稱','附件數'
     ];
 
     const STORAGE_KEYS = {
@@ -1074,6 +1182,23 @@
 function doPost(e) {
   var raw = e.postData.contents;
   var data = JSON.parse(raw);
+
+  // 0. 支援客戶圖片 / PDF 上傳至 Google Drive 專屬資料夾
+  if (data && data.action === 'uploadFile') {
+    var folderName = '鳳山所訂單附件';
+    var folders = DriveApp.getFoldersByName(folderName);
+    var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+    var base64Body = String(data.base64 || '').split(',').pop();
+    var blob = Utilities.newBlob(Utilities.base64Decode(base64Body), data.mimeType || 'application/octet-stream', data.fileName || 'attachment');
+    var file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true,
+      driveId: file.getId(),
+      driveUrl: file.getUrl()
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
   var ss = SpreadsheetApp.getActiveSpreadsheet();
 
   // 1. 系統完整 JSON 備份（保留所有年度、後台設定與時間戳記）
@@ -1083,9 +1208,9 @@ function doPost(e) {
   for (var i = 0; i < raw.length; i += chunkSize) rows.push([raw.substring(i, i + chunkSize)]);
   if (rows.length > 0) bSheet.getRange(1, 1, rows.length, 1).setValues(rows);
 
-  // 2. 同步整合「一月～十二月」工作表為標準 A~Z 26 欄格式
+  // 2. 同步整合「一月～十二月」工作表為標準 A~AB 28 欄格式
   var months = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
-  var headers = ['業代名稱','實際業務','註','狀態','車型','車色','車主','契編','訂單','車身','車牌','保險','保險金額','購買方式','貸款公司','APP安裝','保證書','是否回牌','來源','備註','日期','預計領牌日期','交期','訂金','入款方式','是否代匯'];
+  var headers = ['業代名稱','實際業務','註','狀態','車型','車色','車主','契編','訂單','車身','車牌','保險','保險金額','購買方式','貸款公司','APP安裝','保證書','是否回牌','來源','備註','日期','預計領牌日期','交期','訂金','入款方式','是否代匯','領照名稱','附件數'];
   var yearData = (data.yearlyData && data.yearlyData[data.currentRocYear]) || {};
 
   months.forEach(function(mName, idx) {
@@ -1099,7 +1224,8 @@ function doPost(e) {
         o.customer||'', o.enterprise||'', o.orderNo||'', o.vin||'', o.plate||'',
         o.insurance||'', o.insuranceAmt||'', o.paymentType||'', o.loan||'', o.appInstall||'',
         o.warranty||'', o.returnPlate||'', o.source||'', o.remark||'',
-        o.orderDate||'', o.regDate||'', o.deliveryDate||'', o.deposit||'', o.depositMethod||'', o.proxyTransfer||''
+        o.orderDate||'', o.regDate||'', o.deliveryDate||'', o.deposit||'', o.depositMethod||'', o.proxyTransfer||'',
+        o.licenseeName||'', (o.attachments && o.attachments.length) ? o.attachments.length : ''
       ]);
     });
     mSheet.getRange(1, 1, out.length, headers.length).setValues(out);
@@ -1136,9 +1262,9 @@ function doPost(e) {
     let globalSearchScope = 'all';
     let autoSyncTimer = null;
     let confirmCallback = null;
-
-    // ==========================================
-    // 3. 通用工具函式（UID、跳脫、Toast、確認視窗）
+    let currentEditingAttachments = [];
+    let filesDbPromise = null;
+    let activePreviewObjectUrl = null;
     // ==========================================
     function uid() {
       return 'ord_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
@@ -1198,19 +1324,531 @@ function doPost(e) {
     }
 
     // ==========================================
-    // 4. 日期解析與 7 大互斥狀態歸類引擎
+    // 3.5 IndexedDB 本機大容量附件庫與圖片壓縮 / Drive 同步
+    // ==========================================
+    const IDB_NAME = 'FongshanOrderFilesDB';
+    const IDB_STORE = 'files';
+
+    function openFilesDB() {
+      if (filesDbPromise) return filesDbPromise;
+      filesDbPromise = new Promise((resolve, reject) => {
+        if (typeof indexedDB === 'undefined') {
+          reject(new Error('IndexedDB unavailable'));
+          return;
+        }
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = (e) => resolve(e.target.result);
+          req.onerror = (e) => reject(e.target.error || new Error('IndexedDB open error'));
+        } catch (err) {
+          reject(err);
+        }
+      });
+      return filesDbPromise;
+    }
+
+    async function idbPutFile(record) {
+      const db = await openFilesDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(record);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function idbGetFile(id) {
+      const db = await openFilesDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    async function idbDeleteFile(id) {
+      try {
+        const db = await openFilesDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(id);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function formatFileSize(bytes) {
+      const b = Number(bytes) || 0;
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('讀取檔案失敗'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 圖片前端 Canvas 壓縮（最長邊 1600px、JPEG 0.82 品質）
+    function compressImageFile(file, maxSide = 1600, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('圖片讀取失敗'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('不支援的圖片格式'));
+          img.onload = () => {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (w > maxSide || h > maxSide) {
+              if (w >= h) {
+                h = Math.round((h * maxSide) / w);
+                w = maxSide;
+              } else {
+                w = Math.round((w * maxSide) / h);
+                h = maxSide;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const approxSize = Math.round((dataUrl.length * 3) / 4);
+            resolve({ dataUrl, mimeType: 'image/jpeg', size: approxSize });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadAttachmentToGas(meta, dataUrl) {
+      if (!cloudConfig.url) return null;
+      try {
+        const res = await fetch(cloudConfig.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'uploadFile',
+            fileName: meta.name,
+            mimeType: meta.type,
+            base64: dataUrl
+          })
+        });
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (json && json.ok && json.driveUrl) {
+          return { driveId: json.driveId || '', driveUrl: json.driveUrl };
+        }
+        return null;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function handleAttachmentDrop(event) {
+      event.preventDefault();
+      event.currentTarget.classList.remove('border-blue-500', 'bg-blue-50/70');
+      if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+        handleAttachmentFilesSelected(event.dataTransfer.files);
+      }
+    }
+
+    async function handleAttachmentFilesSelected(fileList) {
+      const files = Array.from(fileList || []);
+      const inputEl = document.getElementById('f_attachmentInput');
+      if (inputEl) inputEl.value = '';
+      if (files.length === 0) return;
+
+      showToast(`正在處理 ${files.length} 個檔案...`, 'info');
+      let successCount = 0;
+
+      for (const file of files) {
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+        const isImg = (file.type && file.type.startsWith('image/')) || /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(file.name);
+        if (!isPdf && !isImg) {
+          showToast(`略過不支援的格式：${file.name}`, 'error');
+          continue;
+        }
+
+        try {
+          let dataUrl = '';
+          let finalType = file.type || (isPdf ? 'application/pdf' : 'image/jpeg');
+          let finalSize = file.size;
+
+          if (isImg) {
+            try {
+              const comp = await compressImageFile(file, 1600, 0.82);
+              dataUrl = comp.dataUrl;
+              finalType = comp.mimeType;
+              finalSize = comp.size;
+            } catch (imgErr) {
+              dataUrl = await readFileAsDataURL(file);
+            }
+          } else {
+            dataUrl = await readFileAsDataURL(file);
+          }
+
+          const attId = 'att_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+          const meta = {
+            id: attId,
+            name: file.name,
+            type: finalType,
+            size: finalSize,
+            addedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+            driveUrl: '',
+            driveId: '',
+            storage: 'local'
+          };
+
+          await idbPutFile({ id: attId, name: meta.name, type: meta.type, dataUrl });
+
+          // 若已設定 GAS 網址，嘗試自動同步上傳至 Google Drive
+          if (cloudConfig.url) {
+            const driveRes = await uploadAttachmentToGas(meta, dataUrl);
+            if (driveRes && driveRes.driveUrl) {
+              meta.driveId = driveRes.driveId;
+              meta.driveUrl = driveRes.driveUrl;
+              meta.storage = 'drive';
+            }
+          }
+
+          currentEditingAttachments.push(meta);
+          successCount++;
+        } catch (err) {
+          console.error(err);
+          showToast(`處理失敗：${file.name}`, 'error');
+        }
+      }
+
+      await renderModalAttachments();
+      if (successCount > 0) {
+        showToast(`已加入 ${successCount} 份附件（記得按「儲存訂單」）`, 'success');
+      }
+    }
+
+    async function renderModalAttachments() {
+      const listEl = document.getElementById('modalAttachmentsList');
+      const cntEl = document.getElementById('modalAttachmentCount');
+      if (!listEl || !cntEl) return;
+
+      cntEl.textContent = `${currentEditingAttachments.length} 份`;
+      if (currentEditingAttachments.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-[11px] text-slate-400 py-2">尚無附件</div>';
+        return;
+      }
+
+      const itemsHtml = await Promise.all(currentEditingAttachments.map(async (att, idx) => {
+        const isPdf = att.type === 'application/pdf' || /\.pdf$/i.test(att.name);
+        let thumbHtml = isPdf
+          ? `<div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex flex-col items-center justify-center shrink-0 border border-rose-200">
+               <i data-lucide="file-text" class="w-5 h-5"></i>
+               <span class="text-[9px] font-extrabold leading-none mt-0.5">PDF</span>
+             </div>`
+          : `<div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0 border border-slate-200">
+               <i data-lucide="image" class="w-5 h-5"></i>
+             </div>`;
+
+        if (!isPdf) {
+          try {
+            const rec = await idbGetFile(att.id);
+            if (rec && rec.dataUrl) {
+              thumbHtml = `<img src="${rec.dataUrl}" alt="${escapeHtml(att.name)}" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-slate-200" />`;
+            }
+          } catch (e) {}
+        }
+
+        const storageBadge = att.storage === 'drive' && att.driveUrl
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">☁️ 雲端 Drive</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">📱 本機</span>`;
+
+        const retryBtn = (att.storage !== 'drive' && cloudConfig.url)
+          ? `<button type="button" onclick="retryUploadAttachment(${idx})" title="補傳至 Google Drive"
+               class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition">補傳雲端</button>`
+          : '';
+
+        return `
+          <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 transition">
+            <div onclick="openFilePreview('${att.id}', null)" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+              ${thumbHtml}
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(att.name)}</div>
+                <div class="flex items-center gap-1.5 mt-0.5 flex-wrap text-[10px] text-slate-500">
+                  <span>${formatFileSize(att.size)}</span>
+                  ${storageBadge}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${retryBtn}
+              <button type="button" onclick="openFilePreview('${att.id}', null)"
+                class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px] transition">預覽</button>
+              <button type="button" onclick="downloadAttachment('${att.id}', null)"
+                class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="下載">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="removeModalAttachment(${idx})"
+                class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition" title="刪除">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>`;
+      }));
+
+      listEl.innerHTML = itemsHtml.join('');
+      refreshIcons();
+    }
+
+    async function retryUploadAttachment(idx) {
+      const att = currentEditingAttachments[idx];
+      if (!att) return;
+      if (!cloudConfig.url) {
+        showToast('請先於雲端設定填入 Google Apps Script 網址', 'error');
+        return;
+      }
+      try {
+        const rec = await idbGetFile(att.id);
+        if (!rec || !rec.dataUrl) {
+          showToast('本機找不到檔案內容，無法補傳', 'error');
+          return;
+        }
+        showToast(`正在上傳 ${att.name} 至 Google Drive...`, 'info');
+        const driveRes = await uploadAttachmentToGas(att, rec.dataUrl);
+        if (driveRes && driveRes.driveUrl) {
+          att.driveId = driveRes.driveId;
+          att.driveUrl = driveRes.driveUrl;
+          att.storage = 'drive';
+          await renderModalAttachments();
+          showToast('已成功上傳至 Google Drive！', 'success');
+        } else {
+          showToast('上傳失敗，請確認已於雲端視窗更新新版 GAS 腳本並重新部署', 'error');
+        }
+      } catch (e) {
+        showToast('補傳雲端失敗', 'error');
+      }
+    }
+
+    function removeModalAttachment(idx) {
+      const att = currentEditingAttachments[idx];
+      if (!att) return;
+      currentEditingAttachments.splice(idx, 1);
+      idbDeleteFile(att.id);
+      renderModalAttachments();
+      showToast(`已移除附件「${att.name}」`, 'info');
+    }
+
+    function findAttachmentMeta(attId, orderId = null) {
+      if (!orderId) {
+        const inEdit = currentEditingAttachments.find(a => a.id === attId);
+        if (inEdit) return inEdit;
+      }
+      const list = monthlyData[currentMonthIdx] || [];
+      if (orderId) {
+        const ord = list.find(o => o.id === orderId);
+        if (ord && Array.isArray(ord.attachments)) {
+          const hit = ord.attachments.find(a => a.id === attId);
+          if (hit) return hit;
+        }
+      }
+      for (const o of list) {
+        if (Array.isArray(o.attachments)) {
+          const hit = o.attachments.find(a => a.id === attId);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    }
+
+    async function openFilePreview(attId, orderId = null) {
+      const meta = findAttachmentMeta(attId, orderId);
+      if (!meta) {
+        showToast('找不到附件資訊', 'error');
+        return;
+      }
+
+      if (activePreviewObjectUrl) {
+        URL.revokeObjectURL(activePreviewObjectUrl);
+        activePreviewObjectUrl = null;
+      }
+
+      const isPdf = meta.type === 'application/pdf' || /\.pdf$/i.test(meta.name);
+      let rec = null;
+      try { rec = await idbGetFile(attId); } catch (e) {}
+
+      document.getElementById('filePreviewName').textContent = meta.name;
+      document.getElementById('filePreviewMeta').textContent = `${formatFileSize(meta.size)} · ${meta.storage === 'drive' ? '雲端 Drive' : '本機 IndexedDB'}${meta.addedAt ? ' · ' + meta.addedAt : ''}`;
+      document.getElementById('filePreviewDownloadBtn').onclick = () => downloadAttachment(attId, orderId);
+
+      const openTabEl = document.getElementById('filePreviewOpenTab');
+      const bodyEl = document.getElementById('filePreviewBody');
+
+      if (rec && rec.dataUrl) {
+        if (isPdf) {
+          try {
+            const resp = await fetch(rec.dataUrl);
+            const blob = await resp.blob();
+            activePreviewObjectUrl = URL.createObjectURL(blob);
+            openTabEl.href = activePreviewObjectUrl;
+            openTabEl.classList.remove('hidden');
+            openTabEl.classList.add('flex');
+            bodyEl.innerHTML = `<iframe src="${activePreviewObjectUrl}" class="w-full h-full max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-700"></iframe>`;
+          } catch (e) {
+            openTabEl.classList.add('hidden');
+            bodyEl.innerHTML = `<div class="text-center text-white space-y-3"><p class="text-sm font-bold">此瀏覽器不支援內嵌 PDF 預覽</p><button onclick="downloadAttachment('${attId}', ${orderId ? `'${orderId}'` : 'null'})" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs">直接下載 PDF</button></div>`;
+          }
+        } else {
+          openTabEl.href = meta.driveUrl || rec.dataUrl;
+          openTabEl.classList.remove('hidden');
+          openTabEl.classList.add('flex');
+          bodyEl.innerHTML = `<img src="${rec.dataUrl}" alt="${escapeHtml(meta.name)}" class="max-w-full max-h-full object-contain rounded-xl shadow-2xl" />`;
+        }
+      } else if (meta.driveUrl) {
+        openTabEl.href = meta.driveUrl;
+        openTabEl.classList.remove('hidden');
+        openTabEl.classList.add('flex');
+        const embedUrl = meta.driveId ? `https://drive.google.com/file/d/${meta.driveId}/preview` : meta.driveUrl;
+        bodyEl.innerHTML = `<iframe src="${embedUrl}" class="w-full h-full max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-700"></iframe>`;
+      } else {
+        openTabEl.classList.add('hidden');
+        bodyEl.innerHTML = `<div class="text-center text-slate-300 space-y-2 p-6"><p class="text-sm font-bold">此檔案僅存於原本上傳裝置的本機資料庫中</p><p class="text-xs text-slate-400">請於原裝置點選「補傳雲端」同步至 Google Drive 即可跨裝置檢視。</p></div>`;
+      }
+
+      document.getElementById('filePreviewModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeFilePreview() {
+      document.getElementById('filePreviewModal').classList.add('hidden');
+      document.getElementById('filePreviewBody').innerHTML = '';
+      if (activePreviewObjectUrl) {
+        URL.revokeObjectURL(activePreviewObjectUrl);
+        activePreviewObjectUrl = null;
+      }
+    }
+
+    async function downloadAttachment(attId, orderId = null) {
+      const meta = findAttachmentMeta(attId, orderId);
+      if (!meta) return;
+      try {
+        const rec = await idbGetFile(attId);
+        if (rec && rec.dataUrl) {
+          const a = document.createElement('a');
+          a.href = rec.dataUrl;
+          a.download = meta.name || 'attachment';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          return;
+        }
+      } catch (e) {}
+      if (meta.driveUrl) {
+        window.open(meta.driveUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        showToast('本機找不到檔案，且尚未同步至雲端 Drive', 'error');
+      }
+    }
+
+    async function openQuickAttachmentsModal(event, orderId) {
+      if (event) event.stopPropagation();
+      const ord = (monthlyData[currentMonthIdx] || []).find(o => o.id === orderId);
+      if (!ord) return;
+      const atts = Array.isArray(ord.attachments) ? ord.attachments : [];
+
+      document.getElementById('quickAttTitle').textContent = `${ord.customer || '未填車主'} · 客戶附件（${atts.length} 份）`;
+      document.getElementById('quickAttSub').textContent = [ord.model, ord.plate, ord.licenseeName ? `領照:${ord.licenseeName}` : ''].filter(Boolean).join(' · ');
+      document.getElementById('btnQuickAttEditOrder').onclick = () => {
+        closeQuickAttachmentsModal();
+        openOrderModal(orderId);
+      };
+
+      const listEl = document.getElementById('quickAttList');
+      if (atts.length === 0) {
+        listEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">此客戶尚無附件</div>';
+      } else {
+        const htmlArr = await Promise.all(atts.map(async (att) => {
+          const isPdf = att.type === 'application/pdf' || /\.pdf$/i.test(att.name);
+          let thumbHtml = isPdf
+            ? `<div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex flex-col items-center justify-center shrink-0 border border-rose-200"><i data-lucide="file-text" class="w-5 h-5"></i><span class="text-[9px] font-extrabold">PDF</span></div>`
+            : `<div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0 border border-slate-200"><i data-lucide="image" class="w-5 h-5"></i></div>`;
+
+          if (!isPdf) {
+            try {
+              const rec = await idbGetFile(att.id);
+              if (rec && rec.dataUrl) {
+                thumbHtml = `<img src="${rec.dataUrl}" alt="${escapeHtml(att.name)}" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-200" />`;
+              }
+            } catch (e) {}
+          }
+
+          return `
+            <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-blue-300 transition">
+              <div onclick="openFilePreview('${att.id}', '${orderId}')" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                ${thumbHtml}
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(att.name)}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${formatFileSize(att.size)} · ${att.storage === 'drive' ? '☁️ 雲端 Drive' : '📱 本機'}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openFilePreview('${att.id}', '${orderId}')" class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition">預覽</button>
+                <button onclick="downloadAttachment('${att.id}', '${orderId}')" class="p-2 rounded-xl bg-white hover:bg-slate-200 border border-slate-200 text-slate-700 transition" title="下載">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>`;
+        }));
+        listEl.innerHTML = htmlArr.join('');
+      }
+
+      document.getElementById('quickAttachmentsModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeQuickAttachmentsModal() {
+      document.getElementById('quickAttachmentsModal').classList.add('hidden');
+    }
+
+    function copyCustomerToLicensee() {
+      const cust = (document.getElementById('f_customer').value || '').trim();
+      if (!cust) {
+        showToast('請先輸入車主姓名', 'info');
+        return;
+      }
+      document.getElementById('f_licenseeName').value = cust;
+      showToast(`已帶入領照名稱：「${cust}」`, 'success');
+    }
+
+    // ==========================================
+    // 4. 日期解析與 7 大互斥狀態分類核心
     // ==========================================
     function parseOrderDate(val, fallbackRocYear = currentRocYear) {
       if (val == null || val === '') return null;
-      if (val instanceof Date && !isNaN(val.getTime())) return val;
-
-      // Excel 序列數字日期
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        return new Date(val.getFullYear(), val.getMonth(), val.getDate());
+      }
       if (typeof val === 'number' && val > 20000 && val < 70000) {
         const utcDays = Math.floor(val - 25569);
         const d = new Date(utcDays * 86400 * 1000);
         if (!isNaN(d.getTime())) return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
       }
-
       const s = String(val).trim();
       if (!s) return null;
 
@@ -1659,6 +2297,7 @@ function doPost(e) {
 
     function init() {
       loadData();
+      try { openFilesDB().catch(() => {}); } catch (e) {}
       renderYearSelector();
       renderMonthBar();
       populateOrderFilters();
@@ -2230,7 +2869,7 @@ function doPost(e) {
           const isSwapStr = (o.actualSales && o.actualSales !== o.sales) ? '互掛' : '';
           const hay = [
             o.sales, o.actualSales, isSwapStr, o.note, o.status, o.carType, o.model, o.color,
-            o.customer, o.enterprise, o.orderNo, o.vin, o.plate, o.insurance, o.insuranceAmt,
+            o.customer, o.licenseeName, o.enterprise, o.orderNo, o.vin, o.plate, o.insurance, o.insuranceAmt,
             o.paymentType, o.loan, o.appInstall, o.warranty, o.returnPlate, o.source, o.remark,
             o.orderDate, o.regDate, o.deliveryDate, o.deposit, o.depositMethod, o.proxyTransfer
           ].join(' ').toLowerCase();
@@ -2271,6 +2910,7 @@ function doPost(e) {
         container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">` +
           list.map(o => {
             const hasSwap = (o.actualSales || '').trim() && o.actualSales.trim() !== (o.sales || '').trim();
+            const attCount = Array.isArray(o.attachments) ? o.attachments.length : 0;
             return `
               <div onclick="openOrderModal('${o.id}')"
                 class="bg-white rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md p-3.5 cursor-pointer transition space-y-2.5">
@@ -2280,6 +2920,8 @@ function doPost(e) {
                       <span class="font-extrabold text-base text-slate-900">${escapeHtml(o.customer || '未填車主')}</span>
                       <span class="text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">${escapeHtml(o.sales || '未指定')}</span>
                       ${hasSwap ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-purple-100 text-purple-800 border border-purple-200">互掛 · 實際:${escapeHtml(o.actualSales)}</span>` : ''}
+                      ${o.licenseeName ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200">領照：${escapeHtml(o.licenseeName)}</span>` : ''}
+                      ${attCount > 0 ? `<button type="button" onclick="openQuickAttachmentsModal(event, '${o.id}')" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">📎 ${attCount}</button>` : ''}
                     </div>
                     <div class="text-xs text-slate-600 mt-1 font-medium flex items-center gap-1.5 flex-wrap">
                       <span class="font-extrabold text-blue-700">${escapeHtml(getCleanModel(o))}</span>
@@ -2357,6 +2999,8 @@ function doPost(e) {
                       <td class="px-2.5 py-2">${escapeHtml(o.deposit || '')}</td>
                       <td class="px-2.5 py-2">${escapeHtml(o.depositMethod || '')}</td>
                       <td class="px-2.5 py-2">${escapeHtml(o.proxyTransfer || '')}</td>
+                      <td class="px-2.5 py-2 font-semibold text-teal-800">${escapeHtml(o.licenseeName || '')}</td>
+                      <td class="px-2.5 py-2 text-center">${(o.attachments && o.attachments.length) ? `<button type="button" onclick="openQuickAttachmentsModal(event, '${o.id}')" class="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px]">📎 ${o.attachments.length}</button>` : ''}</td>
                     </tr>`;
                 }).join('')}
               </tbody>
@@ -2457,6 +3101,7 @@ function doPost(e) {
         ensureSelectValue('f_model', ord.model);
         ensureSelectValue('f_color', ord.color);
         document.getElementById('f_customer').value = ord.customer || '';
+        document.getElementById('f_licenseeName').value = ord.licenseeName || '';
         document.getElementById('f_enterprise').value = ord.enterprise || '';
         document.getElementById('f_orderNo').value = ord.orderNo || '';
         document.getElementById('f_orderDate').value = formatDateISO(ord.orderDate, currentRocYear);
@@ -2476,6 +3121,7 @@ function doPost(e) {
         ensureSelectValue('f_depositMethod', ord.depositMethod);
         ensureSelectValue('f_proxyTransfer', ord.proxyTransfer);
         document.getElementById('f_remark').value = ord.remark || '';
+        currentEditingAttachments = Array.isArray(ord.attachments) ? ord.attachments.map(a => Object.assign({}, a)) : [];
         btnDel.classList.remove('hidden');
         btnDel.classList.add('flex');
       } else {
@@ -2491,6 +3137,7 @@ function doPost(e) {
         document.getElementById('f_model').value = settings.modelList[0] || '';
         document.getElementById('f_color').value = '';
         document.getElementById('f_customer').value = '';
+        document.getElementById('f_licenseeName').value = '';
         document.getElementById('f_enterprise').value = '';
         document.getElementById('f_orderNo').value = '';
         document.getElementById('f_orderDate').value = new Date().toISOString().slice(0, 10);
@@ -2510,10 +3157,12 @@ function doPost(e) {
         document.getElementById('f_depositMethod').value = '';
         document.getElementById('f_proxyTransfer').value = '';
         document.getElementById('f_remark').value = '';
+        currentEditingAttachments = [];
         btnDel.classList.add('hidden');
         btnDel.classList.remove('flex');
       }
 
+      renderModalAttachments();
       document.getElementById('orderModal').classList.remove('hidden');
       refreshIcons();
     }
@@ -2550,6 +3199,8 @@ function doPost(e) {
         model: document.getElementById('f_model').value.trim(),
         color: document.getElementById('f_color').value.trim(),
         customer,
+        licenseeName: document.getElementById('f_licenseeName').value.trim(),
+        attachments: currentEditingAttachments.map(a => Object.assign({}, a)),
         enterprise: document.getElementById('f_enterprise').value.trim().toUpperCase(),
         orderNo: document.getElementById('f_orderNo').value.trim().toUpperCase(),
         vin: document.getElementById('f_vin').value.trim().toUpperCase(),
@@ -3367,7 +4018,8 @@ function doPost(e) {
             o.customer||'', o.enterprise||'', o.orderNo||'', o.vin||'', o.plate||'',
             o.insurance||'', o.insuranceAmt||'', o.paymentType||'', o.loan||'', o.appInstall||'',
             o.warranty||'', o.returnPlate||'', o.source||'', o.remark||'',
-            o.orderDate||'', o.regDate||'', o.deliveryDate||'', o.deposit||'', o.depositMethod||'', o.proxyTransfer||''
+            o.orderDate||'', o.regDate||'', o.deliveryDate||'', o.deposit||'', o.depositMethod||'', o.proxyTransfer||'',
+            o.licenseeName||'', (o.attachments && o.attachments.length) ? o.attachments.length : ''
           ]);
         });
         const wb = XLSX.utils.book_new();
@@ -3444,7 +4096,7 @@ function doPost(e) {
               if (plateMatched) hits.push({ yr, m, o, plateMatched: true });
             } else {
               const hay = [
-                o.plate, o.customer, o.orderNo, o.vin, o.sales, o.actualSales, o.model,
+                o.plate, o.customer, o.licenseeName, o.orderNo, o.vin, o.sales, o.actualSales, o.model,
                 o.color, o.phone, o.enterprise, o.accessories, o.remark, o.note, o.status
               ].join(' ').toLowerCase();
               if (plateMatched || hay.includes(qLower)) {
@@ -3475,6 +4127,7 @@ function doPost(e) {
           </div>
           <div class="text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
             <span>業代：<b>${escapeHtml(o.sales || '')}</b>${o.actualSales ? ` (實際:${escapeHtml(o.actualSales)})` : ''}</span>
+            ${o.licenseeName ? `<span class="text-teal-800 font-bold">領照：${escapeHtml(o.licenseeName)}</span>` : ''}
             ${o.orderNo ? `<span class="font-mono">訂單：${escapeHtml(o.orderNo)}</span>` : ''}
             ${o.vin ? `<span class="font-mono">車身：${escapeHtml(o.vin)}</span>` : ''}
             ${o.orderDate ? `<span>收單日：${escapeHtml(o.orderDate)}</span>` : ''}
@@ -3759,7 +4412,8 @@ function doPost(e) {
               deliveryDate: findCol(['交期','交車日'], ['交期','交車']),
               deposit: findCol(['訂金','收款'], ['訂金']),
               depositMethod: findCol(['入款方式'], ['入款方式','付款方式']),
-              proxyTransfer: findCol(['是否代匯','代匯'], ['代匯'])
+              proxyTransfer: findCol(['是否代匯','代匯'], ['代匯']),
+              licenseeName: findCol(['領照名稱','領牌名稱','領照人'], ['領照','領牌人'])
             };
 
             // 若「保險」欄誤抓到「保險金額」，修正為精準找保險欄
@@ -3803,6 +4457,8 @@ function doPost(e) {
                 model,
                 color: getV(row, col.color),
                 customer: customer || '(未填車主)',
+                licenseeName: getV(row, col.licenseeName),
+                attachments: [],
                 enterprise: getV(row, col.enterprise).toUpperCase(),
                 orderNo,
                 vin,
@@ -3883,7 +4539,8 @@ function doPost(e) {
               o.customer||'', o.enterprise||'', o.orderNo||'', o.vin||'', o.plate||'',
               o.insurance||'', o.insuranceAmt||'', o.paymentType||'', o.loan||'', o.appInstall||'',
               o.warranty||'', o.returnPlate||'', o.source||'', o.remark||'',
-              o.orderDate||'', o.regDate||'', o.deliveryDate||'', o.deposit||'', o.depositMethod||'', o.proxyTransfer||''
+              o.orderDate||'', o.regDate||'', o.deliveryDate||'', o.deposit||'', o.depositMethod||'', o.proxyTransfer||'',
+              o.licenseeName||'', (o.attachments && o.attachments.length) ? o.attachments.length : ''
             ]);
           });
           XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), mName);
