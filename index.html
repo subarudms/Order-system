@@ -2478,7 +2478,10 @@
       // 更新篩選下拉選單（依目前所選年度顯示專屬業務與車型，保留目前選取值）
       populateSelectKeepValue('filterSales', getYearSales(settings.activeYear), '全部業務員');
       populateSelectKeepValue('filterModel', getYearModels(settings.activeYear), '全部車型');
-      populateSelectKeepValue('filterStatus', settings.statuses, '全部狀態');
+      const statusFilterOptions = settings.statuses.includes('領牌車')
+        ? settings.statuses
+        : [...settings.statuses, '領牌車'];
+      populateSelectKeepValue('filterStatus', statusFilterOptions, '全部狀態');
 
       // 執行篩選
       const q = toHalfWidth(document.getElementById('searchInput').value || '').trim().toLowerCase();
@@ -2490,7 +2493,13 @@
         if (activeMonth > 0 && Number(o.month) !== activeMonth) return false;
         if (fSales && o.sales !== fSales && o.actualSales !== fSales) return false;
         if (fModel && o.model !== fModel) return false;
-        if (fStatus && o.status !== fStatus) return false;
+        if (fStatus) {
+          if (fStatus === '領牌車') {
+            if (!o.isRegCar && o.status !== '領牌車') return false;
+          } else if (o.status !== fStatus) {
+            return false;
+          }
+        }
         if (q) {
           const hay = [
             o.customerName, o.regOwnerName, o.entNo, o.orderNo, o.vin,
