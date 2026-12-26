@@ -24,6 +24,107 @@
       background: rgba(15, 23, 42, 0.55);
       backdrop-filter: blur(3px);
     }
+    /* 保證書整批簽收明細表格樣式（僅套用於此分頁） */
+    .warranty-sheet-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1.5px solid #0f172a;
+      background: #ffffff;
+    }
+    .warranty-sheet-table th,
+    .warranty-sheet-table td {
+      border: 1px solid #0f172a;
+      text-align: center;
+      vertical-align: middle;
+      padding: 4px 6px;
+    }
+    .warranty-sheet-table th {
+      font-weight: 700;
+      background-color: #f8fafc;
+      color: #0f172a;
+      line-height: 1.3;
+    }
+    .warranty-cell-input {
+      width: 100%;
+      text-align: center;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-size: 14px;
+      padding: 3px 4px;
+      color: #0f172a;
+    }
+    .warranty-cell-input:focus {
+      background-color: #eef2ff;
+      border-radius: 4px;
+    }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm 12mm;
+      }
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      header,
+      .no-print,
+      #toastContainer,
+      #tab-orders,
+      #tab-reg,
+      #tab-annual,
+      #tab-settings,
+      #orderModal,
+      #optionMgrModal,
+      #cloudModal,
+      #excelModal,
+      #detailListModal,
+      #batchEntModal,
+      #addYearModal,
+      #attachmentPreviewModal,
+      #confirmModal {
+        display: none !important;
+      }
+      main {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #tab-warranty {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #warrantyPrintArea {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+      }
+      .warranty-sheet-table th,
+      .warranty-sheet-table td {
+        border: 1px solid #000000 !important;
+        padding: 2px 4px !important;
+        height: 29px !important;
+        font-size: 13px !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .warranty-sheet-table {
+        border: 1.5px solid #000000 !important;
+      }
+      .warranty-cell-input {
+        font-size: 13px !important;
+        padding: 0 !important;
+        color: #000000 !important;
+        background: transparent !important;
+      }
+      .warranty-cell-input::placeholder {
+        color: transparent !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -73,6 +174,7 @@
           <button type="button" id="tabBtn-orders" onclick="switchTab('orders')" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">📋 訂單管理</button>
           <button type="button" id="tabBtn-reg" onclick="switchTab('reg')" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">🚗 領牌進度一覽表</button>
           <button type="button" id="tabBtn-annual" onclick="switchTab('annual')" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">📊 年度總結算</button>
+          <button type="button" id="tabBtn-warranty" onclick="switchTab('warranty')" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">📑 保證書簽收明細</button>
           <button type="button" id="tabBtn-settings" onclick="switchTab('settings')" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition">⚙️ 後台設定</button>
         </nav>
       </div>
@@ -357,6 +459,80 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
         <h3 class="font-bold text-slate-900 text-base">🎛️ 9 項訂單下拉選單管理（皆支援增 / 刪 / 改；車型為各年度獨立清單）</h3>
         <div id="settingsOptionGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 5：保證書整批簽收明細 ==================== -->
+    <section id="tab-warranty" class="hidden space-y-4">
+      <!-- 控制工具列（列印時自動隱藏） -->
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">📑 保證書整批簽收明細</h2>
+            <p class="text-xs text-slate-500">在「DMS單號 (領牌車)」輸入訂單號碼後，自動帶入車牌號碼、車主姓名與銷售業代（非實際業代），按 Enter 可快速跳下一列</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="printWarrantyReceipt()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow transition">🖨️ 列印單頁 A4</button>
+            <button type="button" onclick="exportWarrantyReceiptExcel()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition">📊 匯出 Excel</button>
+            <button type="button" onclick="markWarrantyOrdersFromReceipt()" class="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs sm:text-sm font-medium transition">✓ 同步標記已附保證書</button>
+            <button type="button" onclick="addWarrantyReceiptRows(5)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium transition">＋ 增加 5 列</button>
+            <button type="button" onclick="clearWarrantyReceipt()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-medium transition">🗑️ 清空明細</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 text-xs sm:text-sm">
+          <div class="flex items-center gap-2">
+            <label for="w_branchInput" class="font-semibold text-slate-600 whitespace-nowrap">營業所：</label>
+            <input id="w_branchInput" type="text" value="鳳山" oninput="onWarrantyHeaderChange()" class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="w_returnDateInput" class="font-semibold text-slate-600 whitespace-nowrap">轉回日期：</label>
+            <input id="w_returnDateInput" type="date" onchange="onWarrantyHeaderChange()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div id="w_filledSummary" class="text-xs font-medium text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg">已填寫 0 筆</div>
+        </div>
+      </div>
+
+      <!-- 訂單號碼自動完成建議清單 -->
+      <datalist id="warrantyOrderNoList"></datalist>
+
+      <!-- A4 列印與簽收單本體 -->
+      <div id="warrantyPrintArea" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="max-w-[820px] mx-auto">
+          <!-- 表單抬頭 -->
+          <div class="text-center mb-3">
+            <h2 class="text-xl sm:text-2xl font-bold tracking-wider text-slate-900">
+              <span id="w_printBranch" class="inline-block border-b-2 border-slate-900 px-4 pb-0.5">鳳山</span> 所保證書整批簽收明細
+            </h2>
+            <div class="mt-2 text-sm sm:text-base font-semibold text-slate-800">
+              轉回日期：<span id="w_printDate" class="inline-block min-w-[140px] text-left"></span>
+            </div>
+          </div>
+
+          <!-- 簽收明細表格 -->
+          <div class="overflow-x-auto">
+            <table class="warranty-sheet-table text-sm">
+              <thead>
+                <tr>
+                  <th style="width: 8%;">項次</th>
+                  <th style="width: 19%;">車牌號碼</th>
+                  <th style="width: 20%;">車主姓名</th>
+                  <th style="width: 21%;">DMS單號<br /><span class="text-xs font-semibold">(領牌車)</span></th>
+                  <th style="width: 16%;">銷售業代</th>
+                  <th style="width: 16%;">管理部審核</th>
+                </tr>
+              </thead>
+              <tbody id="warrantyReceiptTbody"></tbody>
+            </table>
+          </div>
+
+          <!-- 表尾備註 -->
+          <div class="mt-3 text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed space-y-0.5">
+            <div>備註：</div>
+            <div>▲文件裝訂順序：交車確認書&gt;保證書&gt;行照&gt;牌登</div>
+            <div>▲每份文件請依照【項次】排序</div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -1207,15 +1383,18 @@
       }
       const s = toHalfWidth(String(raw)).trim();
       if (!s) return '';
+      // YYYY-MM-DD or YYYY/MM/DD
       let m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
       if (m) {
         return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
       }
+      // ROC YYY/MM/DD or YYY.MM.DD
       m = s.match(/^(\d{2,3})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
       if (m) {
         const y = Number(m[1]) + 1911;
         return `${y}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
       }
+      // ISO string
       if (s.includes('T')) {
         const d = new Date(s);
         if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
@@ -1242,7 +1421,9 @@
       if (raw == null) return '';
       let s = toHalfWidth(String(raw)).trim();
       if (!s) return '';
+      // 去除浮點 .0
       s = s.replace(/\.0+$/, '');
+      // 若為純數字或帶橫線/附註，優先抓 5 碼以上數字（如 15001）
       const m5 = s.match(/(\d{2})[\-\s]?(\d{3,4})/);
       if (m5) return m5[1] + m5[2];
       const digits = s.replace(/[^\dA-Za-z]/g, '').toUpperCase();
@@ -1253,8 +1434,8 @@
     function isEntNoForYear(entNo, rocYear) {
       const c = extractCanonicalEntNo(entNo);
       if (!c) return false;
-      const yy = String(Number(rocYear) % 100).padStart(2, '0');
-      const yyy = String(Number(rocYear));
+      const yy = String(Number(rocYear) % 100).padStart(2, '0'); // 115 -> '15'
+      const yyy = String(Number(rocYear)); // '115'
       if (/^\d{5}$/.test(c)) return c.startsWith(yy);
       if (/^\d{6}$/.test(c)) return c.startsWith(yyy);
       return true;
@@ -1297,6 +1478,7 @@
       });
       settings.models = settings.models.filter(m => !isInvalidModelName(m));
 
+      // 初始化與清理「依年度獨立管理」的業務員與車型清單
       ['salesByYear', 'modelsByYear', 'hiddenSalesByYear', 'hiddenModelsByYear'].forEach(mapKey => {
         if (!settings[mapKey] || typeof settings[mapKey] !== 'object' || Array.isArray(settings[mapKey])) {
           settings[mapKey] = {};
@@ -1338,6 +1520,7 @@
       }
     }
 
+    // 取得指定年度的業務員清單（各年度獨立）
     function getYearSales(year = settings.activeYear) {
       const yk = String(Number(year) || settings.activeYear);
       if (Array.isArray(settings.salesByYear[yk])) {
@@ -1346,6 +1529,7 @@
       return settings.sales || [];
     }
 
+    // 取得指定年度的車型清單（各年度獨立）
     function getYearModels(year = settings.activeYear) {
       const yk = String(Number(year) || settings.activeYear);
       if (Array.isArray(settings.modelsByYear[yk])) {
@@ -1370,6 +1554,7 @@
       const hiddenKey = isModel ? 'hiddenModelsByYear' : 'hiddenSalesByYear';
       const list = ensureYearBucket(mapKey, yk);
       if (!list.includes(v)) list.push(v);
+      // 若曾於該年度刪除過，手動新增回來時解除隱藏標記
       const hidden = ensureYearBucket(hiddenKey, yk);
       settings[hiddenKey][yk] = hidden.filter(x => x !== v);
       return true;
@@ -1382,6 +1567,7 @@
       const hiddenKey = isModel ? 'hiddenModelsByYear' : 'hiddenSalesByYear';
       const list = ensureYearBucket(mapKey, yk);
       settings[mapKey][yk] = list.filter(x => x !== value);
+      // 記錄為該年度已手動移除，避免雲端同步時被舊訂單自動加回該年度選單
       const hidden = ensureYearBucket(hiddenKey, yk);
       if (value && !hidden.includes(value)) hidden.push(value);
     }
@@ -1445,6 +1631,7 @@
       }
     }
 
+    // 從訂單中自動收錄各年度實際業務、車型、狀態（尊重各年度手動刪除清單，保留手動規則設定不覆寫）
     function syncMetaFromOrders(orders) {
       const statusSet = new Set(settings.statuses);
       const yearSet = new Set(settings.years);
@@ -1478,11 +1665,13 @@
       settings.statuses = Array.from(statusSet);
       settings.years = Array.from(yearSet).sort((a, b) => a - b);
 
+      // 確保所有已建立年度都有陣列容器
       settings.years.forEach(y => {
         ensureYearBucket('salesByYear', y);
         ensureYearBucket('modelsByYear', y);
       });
 
+      // 同步回相容欄位（提供外部或舊版結構參考）
       settings.sales = [...getYearSales(settings.activeYear)];
       settings.models = [...getYearModels(settings.activeYear)];
 
@@ -1527,6 +1716,7 @@
       const entries = getFieldEntries(obj);
       const normKeys = keys.map(k => toHalfWidth(k).replace(/[\s\r\n]+/g, '').toLowerCase());
 
+      // 1. 精準比對
       for (const nk of normKeys) {
         for (const e of entries) {
           if ((e.norm === nk || e.clean === nk) && e.val !== undefined && e.val !== null && String(e.val).trim() !== '') {
@@ -1534,6 +1724,7 @@
           }
         }
       }
+      // 2. 模糊比對
       if (fuzzyIncludes.length) {
         for (const e of entries) {
           if (e.val === undefined || e.val === null || String(e.val).trim() === '') continue;
@@ -1564,6 +1755,7 @@
     function normalizeOrderRecord(raw, fallbackYear, fallbackMonth, isZeroBasedMonthField = false) {
       const id = String(pickField(raw, ['id', '_id', 'uid']) || `ord_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`).trim();
 
+      // 契編（完整支援雲端 enterprise 及常見別名）
       const entRaw = pickField(
         raw,
         ['enterprise', 'entNo', 'entCode', 'enterpriseCode', 'contractNo', '契編', '企編', '115契編', '114契編', '契約編號', '契約書編號', '企編/契編'],
@@ -1622,11 +1814,13 @@
       const note2 = String(pickField(raw, ['remark', '附註', '說明']) || '').trim();
       const note = [note1, note2].filter((v, idx, arr) => v && arr.indexOf(v) === idx).join(' / ');
 
+      // 年度解析
       let year = Number(pickField(raw, ['year', 'rocYear', '年度'])) || 0;
       if (year > 1911) year -= 1911;
       if (!year && fallbackYear) year = Number(fallbackYear);
       if (!year) year = extractRocYearFromDate(orderDate) || Number(settings.activeYear) || 115;
 
+      // 月份解析（精準分辨 0..11 與 1..12）
       let month = 0;
       const rawMonthVal = pickField(raw, ['month', 'monthIdx', '月份']);
       if (rawMonthVal !== '' && rawMonthVal !== null && rawMonthVal !== undefined) {
@@ -1661,6 +1855,7 @@
       };
     }
 
+    // 遞迴擷取雲端回傳的各種 JSON 結構（精準判斷 0..11 vs 1..12 月份鍵值）
     function deepExtractOrders(payload, fallbackYear = 0) {
       const results = [];
       let sampleKeys = [];
@@ -1673,6 +1868,7 @@
 
       function processArray(arr, y, m) {
         if (!Array.isArray(arr) || arr.length === 0) return;
+        // 偵測此陣列中的 month 欄位是否為 0-based（只要有 0 且沒有 12）
         let hasZero = false;
         let hasTwelve = false;
         for (let i = 0; i < Math.min(arr.length, 200); i++) {
@@ -1699,6 +1895,7 @@
         }
         if (typeof node !== 'object') return;
 
+        // 常見包裝鍵
         if (Array.isArray(node.orders)) {
           processArray(node.orders, curYear, curMonth);
           return;
@@ -1713,6 +1910,7 @@
         }
 
         const keys = Object.keys(node);
+        // 檢查是否為月份 Map（例如 {"0":[...], "1":[...], ..., "11":[...]} 或 {"1月":[...]}）
         const numericKeys = keys.filter(k => /^\d+$/.test(k)).map(Number);
         const isZeroBasedMonthMap = numericKeys.includes(0) && !numericKeys.includes(12) && numericKeys.every(n => n >= 0 && n <= 11);
 
@@ -1721,6 +1919,7 @@
           if (!val || typeof val !== 'object') return;
           if (['settings', 'meta', 'status', 'message', 'ok'].includes(k)) return;
 
+          // 年份鍵（如 "114", "115", "2026"）
           const ym = k.match(/^(1\d{2}|20\d{2})年?$/);
           if (ym) {
             let yVal = Number(ym[1]);
@@ -1729,11 +1928,13 @@
             return;
           }
 
+          // 0-based 月份鍵（0..11 -> 1..12月）
           if (isZeroBasedMonthMap && /^\d+$/.test(k)) {
             walk(val, curYear, Number(k) + 1);
             return;
           }
 
+          // 1-based 月份鍵或中文月份（如 "1月", "115年3月", "12"）
           const mIdx = parseSheetMonthIdx(k);
           if (mIdx >= 1 && mIdx <= 12) {
             let yVal = curYear;
@@ -1743,6 +1944,7 @@
             return;
           }
 
+          // 單筆訂單物件判斷
           if (!Array.isArray(val) && (val.customer || val.customerName || val.enterprise || val.entNo || val.orderNo)) {
             captureSample(val);
             results.push(normalizeOrderRecord(val, curYear, curMonth, false));
@@ -1902,6 +2104,7 @@
       addCloudLog(`⏳ 推送 ${allOrders.length} 筆訂單與完整設定至雲端...`);
 
       try {
+        // 依年度與 0..11 月份分組同時附帶平面 orders，確保相容各種 GAS 寫入格式
         const byYearMonth = {};
         const payloadList = buildCloudPayloadOrders();
         payloadList.forEach(item => {
@@ -2028,6 +2231,7 @@
       const prevYear = settings.activeYear;
       if (!settings.years.includes(y)) {
         settings.years.push(y);
+        // 新增年度時，先複製目前年度的業務員與車型清單作為起始範本（之後修改互不影響）
         const yk = String(y);
         if (!Array.isArray(settings.salesByYear[yk]) || settings.salesByYear[yk].length === 0) {
           settings.salesByYear[yk] = [...getYearSales(prevYear)];
@@ -2048,7 +2252,7 @@
 
     function switchTab(tab) {
       activeTab = tab;
-      ['orders', 'reg', 'annual', 'settings'].forEach(t => {
+      ['orders', 'reg', 'annual', 'warranty', 'settings'].forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
         const btn = document.getElementById(`tabBtn-${t}`);
         if (sec) sec.classList.toggle('hidden', t !== tab);
@@ -2067,6 +2271,7 @@
       if (activeTab === 'orders') renderOrdersTab();
       else if (activeTab === 'reg') renderRegTab();
       else if (activeTab === 'annual') renderAnnualTab();
+      else if (activeTab === 'warranty') renderWarrantyReceiptTab();
       else if (activeTab === 'settings') renderSettingsTab();
     }
 
@@ -2084,6 +2289,7 @@
     function renderOrdersTab() {
       const yearOrders = allOrders.filter(o => Number(o.year) === Number(settings.activeYear));
 
+      // 月份分頁列
       const monthCounts = new Array(13).fill(0);
       monthCounts[0] = yearOrders.length;
       yearOrders.forEach(o => {
@@ -2097,10 +2303,12 @@
       }
       mTabs.innerHTML = mHtml;
 
+      // 更新篩選下拉選單（依目前所選年度顯示專屬業務與車型，保留目前選取值）
       populateSelectKeepValue('filterSales', getYearSales(settings.activeYear), '全部業務員');
       populateSelectKeepValue('filterModel', getYearModels(settings.activeYear), '全部車型');
       populateSelectKeepValue('filterStatus', settings.statuses, '全部狀態');
 
+      // 執行篩選
       const q = toHalfWidth(document.getElementById('searchInput').value || '').trim().toLowerCase();
       const fSales = document.getElementById('filterSales').value;
       const fModel = document.getElementById('filterModel').value;
@@ -2121,6 +2329,7 @@
         return true;
       });
 
+      // 排序：月份新到舊，再依契編/訂車日
       filtered.sort((a, b) => {
         if (b.month !== a.month) return b.month - a.month;
         return String(b.entNo || '').localeCompare(String(a.entNo || ''), undefined, { numeric: true });
@@ -2134,6 +2343,7 @@
       document.getElementById('ordersSummaryText').textContent =
         `${settings.activeYear}年 ${activeMonth === 0 ? '全年度' : activeMonth + '月'} 共符合 ${filtered.length} 筆（顯示第 ${filtered.length ? startIdx + 1 : 0}～${startIdx + pageItems.length} 筆）`;
 
+      // 桌機表格渲染
       const tbody = document.getElementById('ordersTableBody');
       if (pageItems.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" class="py-12 text-center text-slate-400">目前沒有符合條件的訂單資料</td></tr>`;
@@ -2184,6 +2394,7 @@
         `).join('');
       }
 
+      // 手機卡片渲染
       const cardList = document.getElementById('ordersCardList');
       if (pageItems.length === 0) {
         cardList.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-slate-400 border border-slate-200">目前沒有符合條件的訂單資料</div>`;
@@ -2221,6 +2432,7 @@
         `).join('');
       }
 
+      // 分頁按鈕
       const pag = document.getElementById('ordersPagination');
       if (totalPages <= 1) {
         pag.innerHTML = '';
@@ -2284,6 +2496,7 @@
       showToast(allOrders[idx].warranty ? '已標記為「已附保證書」' : '已取消保證書標記', 'info');
     }
 
+    // 開啟新增 / 編輯訂單視窗
     function openOrderModal(orderId = '', scrollToAttachments = false) {
       const isEdit = !!orderId;
       const existing = isEdit ? allOrders.find(o => o.id === orderId) : null;
@@ -2291,6 +2504,7 @@
       document.getElementById('f_deleteBtn').classList.toggle('hidden', !isEdit);
       document.getElementById('f_autoCloudSave').checked = !!settings.autoCloudSave;
 
+      // 年度 & 月份下拉
       const ySel = document.getElementById('f_year');
       ySel.innerHTML = settings.years.map(y => `<option value="${y}">${y}年</option>`).join('');
       const mSel = document.getElementById('f_month');
@@ -2298,6 +2512,7 @@
 
       const targetYear = existing ? existing.year : settings.activeYear;
 
+      // 下拉選單填充（業務與車型依該筆訂單所屬年度載入獨立清單）
       populateFormSelect('f_sales', getYearSales(targetYear), existing ? existing.sales : '');
       populateFormSelect('f_model', getYearModels(targetYear), existing ? existing.model : '');
       populateFormSelect('f_color', settings.colors, existing ? existing.color : '');
@@ -2308,6 +2523,7 @@
       populateFormSelect('f_loanBank', settings.loanBanks, existing ? existing.loanBank : '');
       populateFormSelect('f_insurance', settings.insurances, existing ? existing.insurance : '');
 
+      // 常用備註快速標籤
       document.getElementById('notePresetChips').innerHTML = settings.notePresets.map(p =>
         `<button type="button" onclick="appendNotePreset('${escHtml(p)}')" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-700 text-xs transition">+ ${escHtml(p)}</button>`
       ).join('');
@@ -2347,6 +2563,7 @@
       loadOrderAttachmentsIntoModal(isEdit ? existing.id : '', scrollToAttachments);
     }
 
+    // 在訂單編輯視窗切換「年度」時，自動切換為該年度的業務員與車型清單
     function onOrderModalYearChange() {
       const y = Number(document.getElementById('f_year').value) || settings.activeYear;
       const curSales = document.getElementById('f_sales').value;
@@ -2419,6 +2636,7 @@
       if (idx >= 0) allOrders[idx] = { ...allOrders[idx], ...rec };
       else allOrders.unshift(rec);
 
+      // 寫入與清理該筆訂單的圖片 / PDF 附件
       try {
         for (const delId of _removedAttachmentIds) {
           await idbDeleteAttachment(delId);
@@ -2487,6 +2705,7 @@
       const sel = document.getElementById('regScopeSelect');
       const yearOrders = allOrders.filter(o => Number(o.year) === Number(settings.activeYear));
 
+      // 建立範圍選項
       const prevVal = sel.value;
       let optHtml = `<option value="0">${settings.activeYear} 全年度</option>`;
       for (let m = 1; m <= 12; m++) {
@@ -2495,6 +2714,7 @@
       }
       sel.innerHTML = optHtml;
 
+      // 首次進入該年度時，若當月無資料則自動切到最新有資料月份
       if (_regScopeInitializedYear !== settings.activeYear) {
         _regScopeInitializedYear = settings.activeYear;
         const curM = new Date().getMonth() + 1;
@@ -2561,6 +2781,7 @@
       showToast('已依現有狀態重設預設統計規則', 'success');
     }
 
+    // 取得領牌進度表範圍內訂單（含契編去重與僅計本年度契編）
     function getScopedRegOrders() {
       const scopeM = Number(document.getElementById('regScopeSelect').value) || 0;
       const doDedup = document.getElementById('regDedupChk').checked;
@@ -2574,6 +2795,7 @@
       let excludedOldEnt = 0;
       let dedupRemoved = 0;
 
+      // 先排除跨年舊契編（若勾選）
       const filteredYear = [];
       rawList.forEach(o => {
         if (curYearOnly && o.entNo && !isEntNoForYear(o.entNo, settings.activeYear)) {
@@ -2587,6 +2809,7 @@
       if (doDedup) {
         const entMap = new Map();
         const noEntList = [];
+        // 按月份小到大排序，確保後月份覆蓋前月份（取最新月份狀態）
         const sorted = [...filteredYear].sort((a, b) => (a.month - b.month) || String(a.orderDate || '').localeCompare(String(b.orderDate || '')));
         sorted.forEach(o => {
           const canon = extractCanonicalEntNo(o.entNo);
@@ -2603,6 +2826,7 @@
       return { orders: finalOrders, dedupRemoved, excludedOldEnt, scopeM };
     }
 
+    // 嚴格依照使用者勾選規則判斷訂單屬於哪些欄位（不再強制自動塞回）
     function matchRegBuckets(order) {
       const st = String(order.status || '').trim();
       const rules = settings.regRules || { canReg: [], unReg: [], doneReg: [] };
@@ -2619,6 +2843,7 @@
       const { orders, dedupRemoved, excludedOldEnt, scopeM } = getScopedRegOrders();
       const validModels = getYearModels(settings.activeYear).filter(m => !isInvalidModelName(m));
 
+      // 建立車型列（僅顯示有效車型 + 若有未歸類且符合規則的訂單則顯示「其他/未填」）
       const rowKeys = [...validModels];
       const stats = {};
       _lastRegBucketsMap = {};
@@ -2639,7 +2864,7 @@
 
       orders.forEach(o => {
         const b = matchRegBuckets(o);
-        if (!b.canReg && !b.unReg && !b.doneReg) return;
+        if (!b.canReg && !b.unReg && !b.doneReg) return; // 未被任一規則勾選即不計入
 
         const mk = (o.model && rowKeys.includes(o.model)) ? o.model : '其他 / 未填車型';
         if (!rowKeys.includes(mk)) rowKeys.push(mk);
@@ -2655,6 +2880,7 @@
         else matchedGen++;
       });
 
+      // 更新摘要橫幅
       const scopeLabel = scopeM === 0 ? `${settings.activeYear} 全年度` : `${settings.activeYear}年 ${scopeM}月`;
       document.getElementById('regSummaryBanner').innerHTML = `
         <div>
@@ -2832,6 +3058,7 @@
       const excludedOldYear = [];
       const noEntOrders = [];
 
+      // 依月份排序後去重（取最新月份）
       const sorted = [...rawOrders].sort((a, b) => (a.month - b.month) || String(a.orderDate || '').localeCompare(String(b.orderDate || '')));
       const entMapAll = new Map();
       const entMapYear = new Map();
@@ -2863,6 +3090,7 @@
         settledOrders = rawOrders;
       }
 
+      // 計算本年度契編連續序號缺號（例如 15001 ~ 15338）
       const yy = String(y % 100).padStart(2, '0');
       const seqNums = [];
       entMapYear.forEach((_, canon) => {
@@ -2894,6 +3122,7 @@
       document.getElementById('annualTitle').textContent = `📊 ${y} 年度總結算與契編核對`;
       document.getElementById('annualEntCheckTitle').textContent = `🔢 ${y} 年度契編序號核對`;
 
+      // 口徑按鈕樣式
       ['year_dedup', 'all_dedup', 'raw_monthly'].forEach(m => {
         const btn = document.getElementById(`modeBtn-${m}`);
         if (!btn) return;
@@ -2911,6 +3140,7 @@
       const cancelledOrders = data.settledOrders.filter(o => isCancelledStatus(o.status));
       const doneCount = activeOrders.filter(o => (settings.regRules.doneReg || []).includes(o.status)).length;
 
+      // KPI 卡片
       document.getElementById('annualKpiCards').innerHTML = `
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
           <div class="text-xs text-slate-500">結算總單數（含退訂）</div>
@@ -2934,6 +3164,7 @@
         </div>
       `;
 
+      // 契編序號核對區
       document.getElementById('annualEntRangeBadge').textContent =
         data.minSeq ? `序號範圍：${data.minSeq} ～ ${data.maxSeq}（實有 ${data.seqNums.length} 張）` : '尚無本年度 5 碼契編';
 
@@ -2951,6 +3182,7 @@
         </div>
       `;
 
+      // 各月份明細表
       const mTbody = document.getElementById('annualMonthlyTbody');
       let mRows = '';
       for (let m = 1; m <= 12; m++) {
@@ -2975,6 +3207,7 @@
       }
       mTbody.innerHTML = mRows;
 
+      // 業務員排行
       const salesMap = {};
       activeOrders.forEach(o => {
         const sName = o.actualSales || o.sales || '(未指定)';
@@ -2999,6 +3232,7 @@
         `).join('');
     }
 
+    // 批次補齊年度契編
     function openBatchEntModal() {
       const data = computeAnnualData();
       _annualCache = data;
@@ -3239,6 +3473,7 @@
             const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
             if (!rows || rows.length < 2) return;
 
+            // 多關鍵字計分偵測真正表頭列（避免誤把第一列大標題當表頭）
             let headerIdx = 0;
             let bestScore = -1;
             for (let r = 0; r < Math.min(rows.length, 15); r++) {
@@ -3352,6 +3587,337 @@
         console.error('系統初始化錯誤：', err);
         showToast('初始化發生錯誤：' + err.message, 'error');
       }
+    }
+
+    // =========================================================================
+    // 13. 分頁 5：保證書整批簽收明細（獨立模組，不影響原訂單格式）
+    // =========================================================================
+    const STORAGE_KEY_WARRANTY_RECEIPT = 'fengshan_warranty_receipt_v1';
+    const DEFAULT_WARRANTY_ROWS = 20;
+
+    let warrantyReceiptState = {
+      branch: '鳳山',
+      returnDate: new Date().toISOString().slice(0, 10),
+      rows: []
+    };
+    let _warrantyLoaded = false;
+
+    function createEmptyWarrantyRow() {
+      return {
+        plate: '',
+        customerName: '',
+        orderNo: '',
+        sales: '',
+        audit: '',
+        matchedOrderId: '',
+        matchStatus: '' // '' | 'found' | 'not_found'
+      };
+    }
+
+    function ensureWarrantyReceiptLoaded() {
+      if (_warrantyLoaded) return;
+      _warrantyLoaded = true;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_WARRANTY_RECEIPT);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            warrantyReceiptState.branch = typeof parsed.branch === 'string' ? parsed.branch : '鳳山';
+            warrantyReceiptState.returnDate = typeof parsed.returnDate === 'string' ? parsed.returnDate : new Date().toISOString().slice(0, 10);
+            if (Array.isArray(parsed.rows) && parsed.rows.length > 0) {
+              warrantyReceiptState.rows = parsed.rows.map(r => ({ ...createEmptyWarrantyRow(), ...r }));
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('讀取保證書簽收明細草稿失敗：', e);
+      }
+      while (warrantyReceiptState.rows.length < DEFAULT_WARRANTY_ROWS) {
+        warrantyReceiptState.rows.push(createEmptyWarrantyRow());
+      }
+    }
+
+    function saveWarrantyReceiptState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_WARRANTY_RECEIPT, JSON.stringify(warrantyReceiptState));
+      } catch (e) {
+        console.warn('儲存保證書簽收明細草稿失敗：', e);
+      }
+    }
+
+    function formatRocDateDisplay(isoDate) {
+      if (!isoDate) return '';
+      const m = String(isoDate).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (!m) return isoDate;
+      const rocY = Number(m[1]) - 1911;
+      return `${rocY} 年 ${Number(m[2])} 月 ${Number(m[3])} 日`;
+    }
+
+    // 依訂單號碼查詢訂單（優先目前年度與最新月份，帶入銷售業代 sales 而非 actualSales）
+    function findOrderByOrderNo(rawOrderNo) {
+      const key = toHalfWidth(String(rawOrderNo || '')).replace(/\.0+$/, '').trim().toUpperCase();
+      if (!key) return null;
+
+      const matches = allOrders.filter(o => {
+        const oNo = toHalfWidth(String(o.orderNo || '')).replace(/\.0+$/, '').trim().toUpperCase();
+        return oNo && oNo === key;
+      });
+      if (!matches.length) return null;
+
+      // 優先序：目前所選年度 > 年度較新 > 月份較新 > 有車牌/車主資料
+      matches.sort((a, b) => {
+        const aCur = Number(a.year) === Number(settings.activeYear) ? 1 : 0;
+        const bCur = Number(b.year) === Number(settings.activeYear) ? 1 : 0;
+        if (bCur !== aCur) return bCur - aCur;
+        if (Number(b.year) !== Number(a.year)) return Number(b.year) - Number(a.year);
+        if (Number(b.month) !== Number(a.month)) return Number(b.month) - Number(a.month);
+        const aScore = (a.plate ? 2 : 0) + (a.customerName ? 1 : 0) + (a.sales ? 1 : 0);
+        const bScore = (b.plate ? 2 : 0) + (b.customerName ? 1 : 0) + (b.sales ? 1 : 0);
+        return bScore - aScore;
+      });
+      return matches[0];
+    }
+
+    function refreshWarrantyOrderNoDatalist() {
+      const dl = document.getElementById('warrantyOrderNoList');
+      if (!dl) return;
+      const seen = new Set();
+      const opts = [];
+      // 優先列出目前年度，再補其他年度
+      const sorted = [...allOrders].sort((a, b) => {
+        const aCur = Number(a.year) === Number(settings.activeYear) ? 1 : 0;
+        const bCur = Number(b.year) === Number(settings.activeYear) ? 1 : 0;
+        if (bCur !== aCur) return bCur - aCur;
+        if (Number(b.year) !== Number(a.year)) return Number(b.year) - Number(a.year);
+        return Number(b.month) - Number(a.month);
+      });
+      for (const o of sorted) {
+        const oNo = String(o.orderNo || '').trim();
+        if (!oNo) continue;
+        const key = oNo.toUpperCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const label = [o.customerName, o.plate, o.sales].filter(Boolean).join(' / ');
+        opts.push(`<option value="${escHtml(oNo)}" label="${escHtml(label)}"></option>`);
+      }
+      dl.innerHTML = opts.join('');
+    }
+
+    function updateWarrantyHeaderDisplay() {
+      const bEl = document.getElementById('w_printBranch');
+      const dEl = document.getElementById('w_printDate');
+      if (bEl) bEl.textContent = warrantyReceiptState.branch || '鳳山';
+      if (dEl) dEl.textContent = formatRocDateDisplay(warrantyReceiptState.returnDate);
+    }
+
+    function updateWarrantyFilledSummary() {
+      const el = document.getElementById('w_filledSummary');
+      if (!el) return;
+      const filled = warrantyReceiptState.rows.filter(r => r.orderNo || r.customerName || r.plate).length;
+      const matched = warrantyReceiptState.rows.filter(r => r.matchStatus === 'found').length;
+      el.textContent = `已填寫 ${filled} 筆（系統自動帶入 ${matched} 筆）`;
+    }
+
+    function onWarrantyHeaderChange() {
+      warrantyReceiptState.branch = document.getElementById('w_branchInput').value.trim();
+      warrantyReceiptState.returnDate = document.getElementById('w_returnDateInput').value;
+      updateWarrantyHeaderDisplay();
+      saveWarrantyReceiptState();
+    }
+
+    function renderWarrantyReceiptTab() {
+      ensureWarrantyReceiptLoaded();
+      refreshWarrantyOrderNoDatalist();
+
+      const bInp = document.getElementById('w_branchInput');
+      const dInp = document.getElementById('w_returnDateInput');
+      if (bInp) bInp.value = warrantyReceiptState.branch;
+      if (dInp) dInp.value = warrantyReceiptState.returnDate;
+      updateWarrantyHeaderDisplay();
+
+      const tbody = document.getElementById('warrantyReceiptTbody');
+      if (!tbody) return;
+      tbody.innerHTML = warrantyReceiptState.rows.map((r, idx) => {
+        const statusDot = r.matchStatus === 'found'
+          ? '<span class="no-print text-[10px] text-emerald-600 ml-1" title="已自動帶入">●</span>'
+          : (r.matchStatus === 'not_found'
+            ? '<span class="no-print text-[10px] text-amber-500 ml-1" title="查無此訂單號碼，可手動輸入">?</span>'
+            : '');
+        return `
+          <tr>
+            <td class="font-semibold text-slate-800 select-none">${idx + 1}</td>
+            <td>
+              <input id="wr_plate_${idx}" type="text" value="${escHtml(r.plate)}" oninput="onWarrantyManualField(${idx}, 'plate', this.value)" class="warranty-cell-input font-mono" />
+            </td>
+            <td>
+              <input id="wr_cust_${idx}" type="text" value="${escHtml(r.customerName)}" oninput="onWarrantyManualField(${idx}, 'customerName', this.value)" class="warranty-cell-input font-medium" />
+            </td>
+            <td>
+              <div class="flex items-center justify-center">
+                <input id="wr_orderNo_${idx}" type="text" list="warrantyOrderNoList" value="${escHtml(r.orderNo)}" placeholder="輸入訂單號碼" oninput="onWarrantyOrderNoInput(${idx}, this.value)" onkeydown="onWarrantyOrderNoKeydown(event, ${idx})" class="warranty-cell-input font-mono" />
+                <span id="wr_status_${idx}">${statusDot}</span>
+              </div>
+            </td>
+            <td>
+              <input id="wr_sales_${idx}" type="text" value="${escHtml(r.sales)}" oninput="onWarrantyManualField(${idx}, 'sales', this.value)" class="warranty-cell-input" />
+            </td>
+            <td>
+              <input id="wr_audit_${idx}" type="text" value="${escHtml(r.audit)}" oninput="onWarrantyManualField(${idx}, 'audit', this.value)" class="warranty-cell-input" />
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      updateWarrantyFilledSummary();
+    }
+
+    function onWarrantyOrderNoInput(idx, rawVal) {
+      const row = warrantyReceiptState.rows[idx];
+      if (!row) return;
+      row.orderNo = rawVal;
+      const trimmed = String(rawVal || '').trim();
+      const statusEl = document.getElementById(`wr_status_${idx}`);
+
+      if (!trimmed) {
+        row.plate = '';
+        row.customerName = '';
+        row.sales = '';
+        row.matchedOrderId = '';
+        row.matchStatus = '';
+        const pEl = document.getElementById(`wr_plate_${idx}`);
+        const cEl = document.getElementById(`wr_cust_${idx}`);
+        const sEl = document.getElementById(`wr_sales_${idx}`);
+        if (pEl) pEl.value = '';
+        if (cEl) cEl.value = '';
+        if (sEl) sEl.value = '';
+        if (statusEl) statusEl.innerHTML = '';
+      } else {
+        const matched = findOrderByOrderNo(trimmed);
+        if (matched) {
+          row.plate = matched.plate || '';
+          row.customerName = matched.customerName || '';
+          row.sales = matched.sales || ''; // 嚴格帶入「銷售業代」，非實際業務 actualSales
+          row.matchedOrderId = matched.id || '';
+          row.matchStatus = 'found';
+          const pEl = document.getElementById(`wr_plate_${idx}`);
+          const cEl = document.getElementById(`wr_cust_${idx}`);
+          const sEl = document.getElementById(`wr_sales_${idx}`);
+          if (pEl) pEl.value = row.plate;
+          if (cEl) cEl.value = row.customerName;
+          if (sEl) sEl.value = row.sales;
+          if (statusEl) statusEl.innerHTML = '<span class="no-print text-[10px] text-emerald-600 ml-1" title="已自動帶入">●</span>';
+        } else {
+          row.matchedOrderId = '';
+          row.matchStatus = 'not_found';
+          if (statusEl) statusEl.innerHTML = '<span class="no-print text-[10px] text-amber-500 ml-1" title="查無此訂單號碼，可手動輸入">?</span>';
+        }
+      }
+      saveWarrantyReceiptState();
+      updateWarrantyFilledSummary();
+    }
+
+    function onWarrantyOrderNoKeydown(e, idx) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const nextInp = document.getElementById(`wr_orderNo_${idx + 1}`);
+        if (nextInp) {
+          nextInp.focus();
+          nextInp.select();
+        }
+      }
+    }
+
+    function onWarrantyManualField(idx, field, val) {
+      const row = warrantyReceiptState.rows[idx];
+      if (!row) return;
+      row[field] = val;
+      saveWarrantyReceiptState();
+      updateWarrantyFilledSummary();
+    }
+
+    function addWarrantyReceiptRows(count = 5) {
+      ensureWarrantyReceiptLoaded();
+      for (let i = 0; i < count; i++) {
+        warrantyReceiptState.rows.push(createEmptyWarrantyRow());
+      }
+      saveWarrantyReceiptState();
+      renderWarrantyReceiptTab();
+    }
+
+    async function clearWarrantyReceipt() {
+      const ok = await askConfirm('清空保證書簽收明細', '確定要清空目前明細表中的所有列嗎？（不會刪除訂單系統中的訂單）');
+      if (!ok) return;
+      warrantyReceiptState.rows = Array.from({ length: DEFAULT_WARRANTY_ROWS }, () => createEmptyWarrantyRow());
+      saveWarrantyReceiptState();
+      renderWarrantyReceiptTab();
+      showToast('已清空保證書簽收明細', 'info');
+    }
+
+    async function markWarrantyOrdersFromReceipt() {
+      ensureWarrantyReceiptLoaded();
+      const matchedIds = Array.from(new Set(
+        warrantyReceiptState.rows
+          .map(r => r.matchedOrderId || (r.orderNo ? (findOrderByOrderNo(r.orderNo) || {}).id : ''))
+          .filter(Boolean)
+      ));
+      if (!matchedIds.length) {
+        showToast('目前簽收明細中沒有對應到系統訂單的項目', 'warn');
+        return;
+      }
+      const ok = await askConfirm('同步標記保證書', `確定要將簽收明細中對應到的 ${matchedIds.length} 筆訂單標記為「已附保證書」嗎？`);
+      if (!ok) return;
+
+      let updated = 0;
+      allOrders.forEach(o => {
+        if (matchedIds.includes(o.id) && !o.warranty) {
+          o.warranty = true;
+          updated++;
+        }
+      });
+      saveAllData();
+      if (updated > 0) maybeAutoPushCloud();
+      showToast(`已標記 ${updated} 筆訂單為「已附保證書」（原已標記 ${matchedIds.length - updated} 筆）`, 'success');
+    }
+
+    function printWarrantyReceipt() {
+      updateWarrantyHeaderDisplay();
+      window.print();
+    }
+
+    function exportWarrantyReceiptExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel 元件載入中，請稍候再試', 'warn');
+        return;
+      }
+      ensureWarrantyReceiptLoaded();
+      const branch = warrantyReceiptState.branch || '鳳山';
+      const dateText = formatRocDateDisplay(warrantyReceiptState.returnDate);
+      const aoa = [
+        [`_${branch}___ 所保證書整批簽收明細`],
+        [`轉回日期：${dateText}`],
+        ['項次', '車牌號碼', '車主姓名', 'DMS單號 (領牌車)', '銷售業代', '管理部審核']
+      ];
+      warrantyReceiptState.rows.forEach((r, idx) => {
+        aoa.push([idx + 1, r.plate || '', r.customerName || '', r.orderNo || '', r.sales || '', r.audit || '']);
+      });
+      aoa.push([]);
+      aoa.push(['備註：']);
+      aoa.push(['▲文件裝訂順序：交車確認書>保證書>行照>牌登']);
+      aoa.push(['▲每份文件請依照【項次】排序']);
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 5 } }
+      ];
+      ws['!cols'] = [
+        { wch: 8 }, { wch: 16 }, { wch: 18 }, { wch: 20 }, { wch: 14 }, { wch: 16 }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '保證書整批簽收明細');
+      const fileDate = (warrantyReceiptState.returnDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      XLSX.writeFile(wb, `${branch}所_保證書整批簽收明細_${fileDate}.xlsx`);
+      showToast('已匯出保證書整批簽收明細 Excel', 'success');
     }
 
     if (document.readyState === 'loading') {
