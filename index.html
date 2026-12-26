@@ -597,6 +597,22 @@
           <div id="cs_modelChips" class="flex flex-wrap gap-1.5"></div>
         </div>
 
+        <!-- 條件 4：自訂排除條件 -->
+        <div class="space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-rose-700">4️⃣ 自訂排除狀態（勾選即排除不計入）：<span id="cs_excludeCountBadge" class="text-rose-600 font-semibold ml-1"></span></span>
+            <div class="flex items-center gap-1.5 text-xs">
+              <button type="button" onclick="csSelectExcludePreset('default')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">預設（退訂/作廢）</button>
+              <button type="button" onclick="csSelectExcludePreset('none')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium">全部不排除</button>
+            </div>
+          </div>
+          <div id="cs_excludeStatusChips" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <label for="cs_excludeKeywordInput" class="text-xs font-semibold text-slate-600 whitespace-nowrap">排除關鍵字（選填）：</label>
+            <input id="cs_excludeKeywordInput" type="text" oninput="renderCustomStatTab()" placeholder="輸入要排除的備註、車主或契編關鍵字（多組可用逗號或空白分隔）" class="flex-1 min-w-[220px] px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-rose-400" />
+          </div>
+        </div>
+
         <!-- 統計口徑開關 -->
         <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 text-xs sm:text-sm">
           <label class="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -606,10 +622,6 @@
           <label class="inline-flex items-center gap-2 cursor-pointer select-none">
             <input id="cs_curYearOnlyChk" type="checkbox" checked onchange="csOnOptionChange()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
             <span class="font-medium text-slate-700">僅計本年度契編</span>
-          </label>
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="cs_excludeCancelChk" type="checkbox" checked onchange="csOnOptionChange()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
-            <span class="font-medium text-slate-700">排除退訂 / 作廢</span>
           </label>
           <select id="cs_carTypeFilter" onchange="csOnOptionChange()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="all">全部車輛（一般車＋領牌車）</option>
@@ -4065,8 +4077,40 @@
     let csSelectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     let csSelectedSales = new Set();
     let csSelectedModels = new Set();
+    let csExcludedStatuses = new Set();
+    let _csExcludeInit = false;
     let _csBucketsMap = {};
     let _csLastResult = null;
+
+    function getCustomStatStatusOptions(year = settings.activeYear) {
+      const set = new Set(settings.statuses || []);
+      allOrders.forEach(o => {
+        if (Number(o.year) !== Number(year)) return;
+        const st = String(o.status || '').trim();
+        if (st) set.add(st);
+      });
+      return Array.from(set);
+    }
+
+    function getDefaultExcludedStatusSet(year = settings.activeYear) {
+      const s = new Set();
+      getCustomStatStatusOptions(year).forEach(st => {
+        if (isCancelledStatus(st)) s.add(st);
+      });
+      return s;
+    }
+
+    function csSelectExcludePreset(preset) {
+      if (preset === 'default') csExcludedStatuses = getDefaultExcludedStatusSet(settings.activeYear);
+      else csExcludedStatuses = new Set();
+      renderCustomStatTab();
+    }
+
+    function csToggleExcludeStatus(st) {
+      if (csExcludedStatuses.has(st)) csExcludedStatuses.delete(st);
+      else csExcludedStatuses.add(st);
+      renderCustomStatTab();
+    }
 
     function getCustomStatSalesOptions(year = settings.activeYear) {
       const mode = (document.getElementById('cs_salesFieldMode') || {}).value || 'actual_or_sales';
@@ -4090,6 +4134,10 @@
 
     function ensureCustomStatInitializedForYear() {
       const y = Number(settings.activeYear);
+      if (!_csExcludeInit) {
+        _csExcludeInit = true;
+        csExcludedStatuses = getDefaultExcludedStatusSet(y);
+      }
       if (_csStateYear === y) return;
       _csStateYear = y;
       csSelectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
@@ -4103,13 +4151,14 @@
       csSelectedMonths = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
       csSelectedSales = new Set(getCustomStatSalesOptions(y));
       csSelectedModels = new Set(getCustomStatModelOptions(y));
+      csExcludedStatuses = getDefaultExcludedStatusSet(y);
+      const kwInp = document.getElementById('cs_excludeKeywordInput');
       const dChk = document.getElementById('cs_dedupChk');
       const yChk = document.getElementById('cs_curYearOnlyChk');
-      const cChk = document.getElementById('cs_excludeCancelChk');
       const ctSel = document.getElementById('cs_carTypeFilter');
+      if (kwInp) kwInp.value = '';
       if (dChk) dChk.checked = true;
       if (yChk) yChk.checked = true;
-      if (cChk) cChk.checked = true;
       if (ctSel) ctSel.value = 'all';
       renderCustomStatTab();
     }
@@ -4211,12 +4260,27 @@
       const validSelectedModelsCount = modelOptions.filter(m => csSelectedModels.has(m)).length;
       document.getElementById('cs_modelCountBadge').textContent = `已選 ${validSelectedModelsCount} / ${modelOptions.length} 款`;
 
-      // 取得篩選口徑
+      // 渲染自訂排除狀態按鈕
+      const statusOptions = getCustomStatStatusOptions(y);
+      const exBox = document.getElementById('cs_excludeStatusChips');
+      if (exBox) {
+        exBox.innerHTML = statusOptions.length === 0
+          ? '<span class="text-xs text-slate-400">尚無狀態選項</span>'
+          : statusOptions.map(st => {
+              const excluded = csExcludedStatuses.has(st);
+              return `<button type="button" onclick="csToggleExcludeStatus('${escHtml(st)}')" class="px-2.5 py-1 rounded-xl text-xs sm:text-sm font-medium border transition ${excluded ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}">${excluded ? '✕ ' : ''}${escHtml(st)}</button>`;
+            }).join('');
+      }
+      const activeExcludedCount = statusOptions.filter(st => csExcludedStatuses.has(st)).length;
+      document.getElementById('cs_excludeCountBadge').textContent = activeExcludedCount ? `已排除 ${activeExcludedCount} 種狀態` : '未排除任何狀態';
+
+      // 取得篩選口徑與排除關鍵字
       const doDedup = document.getElementById('cs_dedupChk').checked;
       const curYearOnly = document.getElementById('cs_curYearOnlyChk').checked;
-      const excludeCancel = document.getElementById('cs_excludeCancelChk').checked;
       const carTypeFilter = document.getElementById('cs_carTypeFilter').value;
       const salesMode = document.getElementById('cs_salesFieldMode').value;
+      const excludeKwRaw = toHalfWidth((document.getElementById('cs_excludeKeywordInput') || {}).value || '').trim().toLowerCase();
+      const excludeKeywords = excludeKwRaw ? excludeKwRaw.split(/[\s,，、;；]+/).filter(Boolean) : [];
 
       // 1. 先依年度與選定月份篩選
       let scoped = allOrders.filter(o => Number(o.year) === y && csSelectedMonths.has(Number(o.month)));
@@ -4252,8 +4316,8 @@
         scoped = [...entMap.values(), ...noEnt];
       }
 
-      // 4. 依業務員、車型、車輛類型、退訂過濾
-      let excludedCancelCount = 0;
+      // 4. 依業務員、車型、車輛類型、自訂排除條件過濾
+      const excludedCustomList = [];
       const matchedOrders = [];
       scoped.forEach(o => {
         const sName = salesMode === 'sales_only' ? (o.sales || '') : (o.actualSales || o.sales || '');
@@ -4261,9 +4325,18 @@
         if (!csSelectedModels.has(o.model || '')) return;
         if (carTypeFilter === 'gen' && o.isRegCar) return;
         if (carTypeFilter === 'reg' && !o.isRegCar) return;
-        if (excludeCancel && isCancelledStatus(o.status)) {
-          excludedCancelCount++;
+
+        const st = String(o.status || '').trim();
+        if (csExcludedStatuses.has(st)) {
+          excludedCustomList.push(o);
           return;
+        }
+        if (excludeKeywords.length > 0) {
+          const hay = [o.customerName, o.regOwnerName, o.entNo, o.orderNo, o.plate, o.note, o.status].join(' ').toLowerCase();
+          if (excludeKeywords.some(kw => hay.includes(kw))) {
+            excludedCustomList.push(o);
+            return;
+          }
         }
         matchedOrders.push({ order: o, salesName: sName || '(未指定)', modelName: o.model || '(未填車型)' });
       });
@@ -4320,7 +4393,8 @@
         kpi_done: doneList,
         kpi_remain: remainList,
         kpi_can: canList,
-        kpi_un: unList
+        kpi_un: unList,
+        kpi_excluded: excludedCustomList
       };
       _csLastResult = { allList, doneList, remainList, canList, unList, byModel, byCross };
 
@@ -4339,7 +4413,7 @@
         <div class="text-xs text-slate-500">
           已去重殘單 <span class="font-semibold text-slate-700">${dedupRemoved}</span> 筆
           ｜排除跨年舊契編 <span class="font-semibold text-slate-700">${excludedOldEnt}</span> 筆
-          ｜排除退訂/作廢 <span class="font-semibold text-slate-700">${excludedCancelCount}</span> 筆
+          ｜<button type="button" onclick="openCustomStatDetail('kpi_excluded', '已自訂排除的訂單')" class="underline decoration-dotted hover:text-rose-700 font-semibold text-rose-600">已自訂排除 ${excludedCustomList.length} 筆</button>
         </div>
       `;
 
