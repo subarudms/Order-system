@@ -2,7 +2,7 @@
 <html lang="zh-Hant-TW">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>鳳山所訂單資料管理系統</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -23,6 +23,33 @@
     .modal-backdrop {
       background: rgba(15, 23, 42, 0.55);
       backdrop-filter: blur(3px);
+      overscroll-behavior: contain;
+      touch-action: none;
+    }
+    .modal-backdrop .overflow-y-auto,
+    .modal-backdrop .overflow-auto {
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+    .modal-backdrop .overflow-x-auto {
+      overscroll-behavior: contain;
+      touch-action: pan-x pan-y;
+    }
+    body.modal-open {
+      overflow: hidden !important;
+      position: fixed !important;
+      left: 0;
+      right: 0;
+      width: 100%;
+    }
+    /* 防止手機瀏覽器（特別是 iOS Safari）點擊輸入框時自動放大且無法縮回 */
+    @media screen and (max-width: 768px) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
     }
     /* 保證書整批簽收明細表格樣式（僅套用於此分頁） */
     .warranty-sheet-table {
@@ -460,7 +487,7 @@
 
       <!-- 9 項下拉選單管理快捷區 -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
-        <h3 class="font-bold text-slate-900 text-base">🎛️ 9 項訂單下拉選單管理（皆支援增 / 刪 / 改；車型為各年度獨立清單）</h3>
+        <h3 class="font-bold text-slate-900 text-base">🎛️ 10 項訂單下拉選單管理（皆支援增 / 刪 / 改；車型為各年度獨立清單）</h3>
         <div id="settingsOptionGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
     </section>
@@ -825,7 +852,10 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">來源</label>
-            <input id="f_source" type="text" placeholder="客源/介紹" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-indigo-500" />
+            <div class="flex gap-1">
+              <select id="f_source" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-indigo-500"></select>
+              <button type="button" onclick="openOptionManager('sources')" title="管理來源" class="px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs">⚙️</button>
+            </div>
           </div>
         </div>
 
@@ -1137,6 +1167,7 @@
       statuses: ['未領', '可領', '已領', '已交車', '待配車', '退訂', '作廢'],
       insurances: ['丙式', '乙式', '甲式', '強制險', '自理'],
       loanBanks: ['匯豐', '和潤', '裕融', '台新', '中信', '國泰', '自辦'],
+      sources: ['來店', '網路', '日月光', '來電', '介紹', '續購'],
       notePresets: ['急交車', '選號', '舊換新', '配件待裝', '公司車'],
       regRules: {
         canReg: ['可領', '可領牌'],
@@ -1155,6 +1186,7 @@
       statuses: { title: '訂單狀態', label: '📌 訂單狀態' },
       insurances: { title: '保險內容', label: '🛡️ 保險內容' },
       loanBanks: { title: '貸款銀行', label: '🏛️ 貸款銀行' },
+      sources: { title: '訂單來源', label: '📍 來源' },
       notePresets: { title: '常用備註', label: '📝 常用備註' }
     };
 
@@ -1499,17 +1531,37 @@
       }, 3200);
     }
 
+    let _bodyScrollLocked = false;
+    let _savedBodyScrollY = 0;
+
+    function updateBodyScrollLock() {
+      const hasOpenModal = !!document.querySelector('.modal-backdrop:not(.hidden)');
+      if (hasOpenModal && !_bodyScrollLocked) {
+        _savedBodyScrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+        _bodyScrollLocked = true;
+        document.body.classList.add('modal-open');
+        document.body.style.top = `-${_savedBodyScrollY}px`;
+      } else if (!hasOpenModal && _bodyScrollLocked) {
+        _bodyScrollLocked = false;
+        document.body.classList.remove('modal-open');
+        document.body.style.top = '';
+        window.scrollTo(0, _savedBodyScrollY);
+      }
+    }
+
     function askConfirm(title, msg) {
       return new Promise(resolve => {
         _confirmResolver = resolve;
         document.getElementById('confirmModalTitle').textContent = title;
         document.getElementById('confirmModalMsg').textContent = msg;
         document.getElementById('confirmModal').classList.remove('hidden');
+        updateBodyScrollLock();
       });
     }
 
     function closeConfirmModal(result) {
       document.getElementById('confirmModal').classList.add('hidden');
+      updateBodyScrollLock();
       if (_confirmResolver) {
         const fn = _confirmResolver;
         _confirmResolver = null;
@@ -1519,12 +1571,18 @@
 
     function openModal(id) {
       const el = document.getElementById(id);
-      if (el) el.classList.remove('hidden');
+      if (el) {
+        el.classList.remove('hidden');
+        updateBodyScrollLock();
+      }
     }
 
     function closeModal(id) {
       const el = document.getElementById(id);
-      if (el) el.classList.add('hidden');
+      if (el) {
+        el.classList.add('hidden');
+        updateBodyScrollLock();
+      }
     }
 
     function addCloudLog(msg) {
@@ -1638,7 +1696,7 @@
     function sanitizeSettings() {
       const arrayKeys = [
         'sales', 'models', 'colors', 'depositPayMethods', 'proxyRemitOptions',
-        'payMethods', 'statuses', 'insurances', 'loanBanks', 'notePresets'
+        'payMethods', 'statuses', 'insurances', 'loanBanks', 'sources', 'notePresets'
       ];
       arrayKeys.forEach(k => {
         if (!Array.isArray(settings[k])) {
@@ -2260,6 +2318,7 @@
         statuses: settings.statuses,
         insurances: settings.insurances,
         loanBanks: settings.loanBanks,
+        sources: settings.sources,
         notePresets: settings.notePresets,
         regRules: settings.regRules
       };
@@ -2900,6 +2959,7 @@
       populateFormSelect('f_payMethod', settings.payMethods, existing ? existing.payMethod : '');
       populateFormSelect('f_loanBank', settings.loanBanks, existing ? existing.loanBank : '');
       populateFormSelect('f_insurance', settings.insurances, existing ? existing.insurance : '');
+      populateFormSelect('f_source', settings.sources, existing ? existing.source : '');
 
       // 常用備註快速標籤
       document.getElementById('notePresetChips').innerHTML = settings.notePresets.map(p =>
@@ -2920,7 +2980,6 @@
         document.getElementById('f_isRegCar').checked = !!existing.isRegCar;
         document.getElementById('f_isCarryover').checked = !!existing.isCarryover;
         document.getElementById('f_warranty').checked = !!existing.warranty;
-        document.getElementById('f_source').value = existing.source || '';
         document.getElementById('f_orderDate').value = existing.orderDate || '';
         document.getElementById('f_regDate').value = existing.regDate || '';
         document.getElementById('f_deliveryDate').value = existing.deliveryDate || '';
@@ -2931,7 +2990,7 @@
         document.getElementById('f_id').value = '';
         ySel.value = settings.activeYear;
         mSel.value = activeMonth > 0 ? activeMonth : (new Date().getMonth() + 1);
-        ['f_actualSales', 'f_entNo', 'f_orderNo', 'f_vin', 'f_customerName', 'f_regOwnerName', 'f_plate', 'f_source', 'f_orderDate', 'f_regDate', 'f_deliveryDate', 'f_depositAmt', 'f_insuranceAmt', 'f_note']
+        ['f_actualSales', 'f_entNo', 'f_orderNo', 'f_vin', 'f_customerName', 'f_regOwnerName', 'f_plate', 'f_orderDate', 'f_regDate', 'f_deliveryDate', 'f_depositAmt', 'f_insuranceAmt', 'f_note']
           .forEach(id => document.getElementById(id).value = '');
         document.getElementById('f_isRegCar').checked = false;
         document.getElementById('f_isCarryover').checked = false;
@@ -3682,7 +3741,7 @@
         ? yearSales.map(s => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">${escHtml(s)}</span>`).join('')
         : `<span class="text-slate-400">${y}年度尚未建立業務名單（從雲端同步後自動建立）</span>`;
 
-      const nineKeys = ['models', 'colors', 'depositPayMethods', 'proxyRemitOptions', 'payMethods', 'statuses', 'insurances', 'loanBanks', 'notePresets'];
+      const nineKeys = ['models', 'colors', 'depositPayMethods', 'proxyRemitOptions', 'payMethods', 'statuses', 'insurances', 'loanBanks', 'sources', 'notePresets'];
       document.getElementById('settingsOptionGrid').innerHTML = nineKeys.map(k => {
         const meta = OPT_MGR_META[k];
         const items = k === 'models' ? getYearModels(y) : (settings[k] || []);
@@ -3798,7 +3857,7 @@
       const map = {
         sales: 'f_sales', models: 'f_model', colors: 'f_color', statuses: 'f_status',
         depositPayMethods: 'f_depositPayMethod', proxyRemitOptions: 'f_proxyRemit',
-        payMethods: 'f_payMethod', loanBanks: 'f_loanBank', insurances: 'f_insurance'
+        payMethods: 'f_payMethod', loanBanks: 'f_loanBank', insurances: 'f_insurance', sources: 'f_source'
       };
       const elId = map[currentOptMgrKey];
       if (elId) {
