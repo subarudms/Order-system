@@ -8,6 +8,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- SheetJS for Excel Import / Export (defer 避免阻塞啟動) -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/xlsx.full.min.js" defer></script>
+  <!-- jsPDF for Document Scanner to PDF (defer 避免阻塞啟動) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -112,6 +114,7 @@
       #batchEntModal,
       #addYearModal,
       #attachmentPreviewModal,
+      #docScannerModal,
       #confirmModal {
         display: none !important;
       }
@@ -945,10 +948,15 @@
               <label class="text-xs font-bold text-slate-700">📎 訂單附件（圖片檔 / PDF 檔）</label>
               <p class="text-[11px] text-slate-500">可多選上傳合約、證件照片或 PDF（自動上傳至 Google 雲端硬碟，跨手機／電腦皆可同步預覽）</p>
             </div>
-            <label class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer shadow-sm transition inline-flex items-center gap-1">
-              <span>＋ 新增圖片 / PDF</span>
-              <input id="f_attachmentInput" type="file" accept="image/*,application/pdf,.pdf" multiple onchange="handleOrderAttachmentSelect(this)" class="hidden" />
-            </label>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="openDocScannerModal()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-sm transition inline-flex items-center gap-1">
+                <span>📷 掃描文件轉 PDF</span>
+              </button>
+              <label class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer shadow-sm transition inline-flex items-center gap-1">
+                <span>＋ 新增圖片 / PDF</span>
+                <input id="f_attachmentInput" type="file" accept="image/*,application/pdf,.pdf" multiple onchange="handleOrderAttachmentSelect(this)" class="hidden" />
+              </label>
+            </div>
           </div>
           <div id="orderAttachmentsList" class="space-y-2">
             <div class="text-xs text-slate-400 text-center py-3">尚未附加任何圖片或 PDF 檔案</div>
@@ -1105,6 +1113,110 @@
         <div class="flex justify-end gap-2 pt-1">
           <button type="button" onclick="closeModal('addYearModal')" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs sm:text-sm font-medium">取消</button>
           <button type="button" onclick="confirmAddYear()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold">確定新增</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 文件掃描轉 PDF Modal（透視拉平＋文字清晰化） ==================== -->
+  <div id="docScannerModal" class="hidden fixed inset-0 z-[56] modal-backdrop flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[94vh] flex flex-col overflow-hidden">
+      <!-- 頂部標題 -->
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm sm:text-base truncate">📷 掃描文件轉 PDF（斜拍拉平＋文字清晰化）</h3>
+          <p class="text-[11px] text-slate-300 truncate">可連續掃描多頁文件合併成一份 A4 PDF，直接加入本筆訂單附件</p>
+        </div>
+        <button type="button" onclick="closeDocScannerModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs shrink-0 transition">✕</button>
+      </div>
+
+      <!-- 主操作區 -->
+      <div class="p-3 sm:p-4 overflow-y-auto flex-1 space-y-3 text-sm bg-slate-50">
+        <!-- 拍照 / 選圖與 PDF 檔名列 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold cursor-pointer shadow-sm transition inline-flex items-center gap-1">
+              <span>📸 拍照掃描</span>
+              <input id="scanCameraInput" type="file" accept="image/*" capture="environment" onchange="handleScannerImageSelect(this)" class="hidden" />
+            </label>
+            <label class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold cursor-pointer shadow-sm transition inline-flex items-center gap-1">
+              <span>🖼️ 選擇相簿照片</span>
+              <input id="scanAlbumInput" type="file" accept="image/*" onchange="handleScannerImageSelect(this)" class="hidden" />
+            </label>
+          </div>
+          <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+            <label for="scanPdfNameInput" class="text-xs font-semibold text-slate-600 whitespace-nowrap">PDF 檔名：</label>
+            <input id="scanPdfNameInput" type="text" placeholder="掃描文件.pdf" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- 尚未載入照片提示 -->
+        <div id="scanEmptyState" class="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center space-y-2">
+          <div class="text-3xl">📄</div>
+          <div class="font-bold text-slate-700 text-sm sm:text-base">請點上方「📸 拍照掃描」或「🖼️ 選擇相簿照片」</div>
+          <div class="text-xs text-slate-500">支援拖曳文件四個角點自動拉平、去陰影讓文字變清晰，並可多頁合併轉成標準 A4 PDF。</div>
+        </div>
+
+        <!-- 步驟 1：四角透視裁切區 -->
+        <div id="scanCropSection" class="hidden bg-white rounded-2xl border border-slate-200 p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">1️⃣ 拖曳四個藍色圓點對準紙張四角（按住時左上角會顯示放大鏡）</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="rotateScannerSource()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">↻ 旋轉 90°</button>
+              <button type="button" onclick="resetScannerCorners()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">⬜ 重設四角</button>
+            </div>
+          </div>
+          <div class="bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center p-1 select-none" style="touch-action: none;">
+            <canvas id="scanCropCanvas" class="max-w-full cursor-crosshair block" style="touch-action: none;"></canvas>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="runScannerWarpAndPreview()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow transition">✨ 拉平並預覽清晰效果 →</button>
+          </div>
+        </div>
+
+        <!-- 步驟 2：拉平結果與清晰濾鏡預覽區 -->
+        <div id="scanPreviewSection" class="hidden bg-white rounded-2xl border border-slate-200 p-3 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">2️⃣ 選擇掃描清晰模式</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="scanFilterBtn-color_scan" onclick="setScannerFilter('color_scan')" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">✨ 清晰彩掃</button>
+              <button type="button" id="scanFilterBtn-bw_scan" onclick="setScannerFilter('bw_scan')" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">📄 黑白文件</button>
+              <button type="button" id="scanFilterBtn-original" onclick="setScannerFilter('original')" class="scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">🖼️ 原圖</button>
+            </div>
+          </div>
+
+          <div id="scanStrengthRow" class="flex items-center gap-3 px-1">
+            <span class="text-xs font-semibold text-slate-600 whitespace-nowrap">清晰強化：</span>
+            <input id="scanStrengthRange" type="range" min="15" max="85" value="50" oninput="onScannerStrengthChange(this.value)" class="flex-1 accent-indigo-600" />
+            <span id="scanStrengthVal" class="text-xs font-mono text-slate-600 w-9 text-right">50%</span>
+          </div>
+
+          <div class="bg-slate-200/80 rounded-xl p-2 flex items-center justify-center min-h-[240px] max-h-[48vh] overflow-auto">
+            <img id="scanPreviewImg" src="" alt="掃描預覽" class="max-w-full max-h-[44vh] rounded shadow-md object-contain bg-white" />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button type="button" onclick="backToScannerCrop()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium transition">← 回去微調四角</button>
+            <button type="button" onclick="addCurrentScanPageToQueue()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow transition">＋ 確認加入此頁到 PDF</button>
+          </div>
+        </div>
+
+        <!-- 已掃描頁面佇列 -->
+        <div id="scanPagesQueueWrap" class="hidden bg-white rounded-xl border border-slate-200 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">📚 已加入的 PDF 頁面（可調整順序或繼續拍下一頁）</span>
+            <button type="button" onclick="clearAllScanPages()" class="text-xs text-rose-600 hover:underline font-medium">清空全部頁面</button>
+          </div>
+          <div id="scanPagesQueueList" class="flex items-center gap-2.5 overflow-x-auto pb-1"></div>
+        </div>
+      </div>
+
+      <!-- 底部動作列 -->
+      <div class="px-4 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div id="scanPageCountText" class="text-xs sm:text-sm font-semibold text-slate-700">目前已收集 0 頁</div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeDocScannerModal()" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs sm:text-sm font-medium transition">取消</button>
+          <button type="button" id="scanBuildPdfBtn" onclick="finalizeScannerPdfToOrder()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow transition">📄 產生 PDF 並加入附件</button>
         </div>
       </div>
     </div>
@@ -5061,6 +5173,704 @@
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailRows), '符合條件訂單明細');
       XLSX.writeFile(wb, `鳳山所_${settings.activeYear}年_條件領牌統計.xlsx`);
       showToast('已匯出條件領牌統計 Excel', 'success');
+    }
+
+    // =========================================================================
+    // 15. 文件掃描轉 PDF 模組（四點透視校正＋區域去陰影清晰濾鏡＋多頁 A4 PDF）
+    // =========================================================================
+    let _scanSourceCanvas = null;   // 原始（或旋轉後）影像的離屏 canvas
+    let _scanWarpedCanvas = null;   // 透視拉平後的原色離屏 canvas
+    let _scanDisplayScale = 1;      // 畫面顯示縮放比 (displayPx / sourcePx)
+    let _scanCorners = [];          // 4 個角點（以 _scanSourceCanvas 座標計）: [TL, TR, BR, BL]
+    let _scanDragIdx = -1;
+    let _scanFilterMode = 'color_scan'; // color_scan | bw_scan | original
+    let _scanStrength = 50;
+    let _scanCurrentDataUrl = '';
+    let _scanCurrentW = 0;
+    let _scanCurrentH = 0;
+    let _scanPages = [];            // [{ dataUrl, width, height }]
+    let _scanPointerBound = false;
+
+    function openDocScannerModal() {
+      const cust = (document.getElementById('f_customerName') || {}).value || '';
+      const ent = (document.getElementById('f_entNo') || {}).value || '';
+      const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const defaultName = ['掃描文件', cust.trim() || ent.trim(), today].filter(Boolean).join('_') + '.pdf';
+      const nameInp = document.getElementById('scanPdfNameInput');
+      if (nameInp) nameInp.value = defaultName;
+
+      _scanSourceCanvas = null;
+      _scanWarpedCanvas = null;
+      _scanCorners = [];
+      _scanDragIdx = -1;
+      _scanFilterMode = 'color_scan';
+      _scanStrength = 50;
+      _scanCurrentDataUrl = '';
+      _scanPages = [];
+
+      const rng = document.getElementById('scanStrengthRange');
+      if (rng) rng.value = 50;
+      const sval = document.getElementById('scanStrengthVal');
+      if (sval) sval.textContent = '50%';
+
+      bindScannerCanvasEvents();
+      updateScannerModalUI();
+      openModal('docScannerModal');
+    }
+
+    function closeDocScannerModal() {
+      _scanSourceCanvas = null;
+      _scanWarpedCanvas = null;
+      _scanCurrentDataUrl = '';
+      _scanPages = [];
+      closeModal('docScannerModal');
+    }
+
+    function updateScannerModalUI() {
+      const hasSrc = !!_scanSourceCanvas;
+      const hasPreview = !!_scanCurrentDataUrl;
+      document.getElementById('scanEmptyState').classList.toggle('hidden', hasSrc || hasPreview);
+      document.getElementById('scanCropSection').classList.toggle('hidden', !hasSrc || hasPreview);
+      document.getElementById('scanPreviewSection').classList.toggle('hidden', !hasPreview);
+
+      const qWrap = document.getElementById('scanPagesQueueWrap');
+      qWrap.classList.toggle('hidden', _scanPages.length === 0);
+      renderScannerPagesQueue();
+
+      const countEl = document.getElementById('scanPageCountText');
+      if (countEl) {
+        countEl.textContent = _scanPages.length > 0
+          ? `目前已收集 ${_scanPages.length} 頁${hasPreview ? '（另有 1 頁預覽中）' : ''}`
+          : (hasPreview ? '目前有 1 頁預覽中（可直接產生 PDF 或加入後繼續拍）' : '目前已收集 0 頁');
+      }
+
+      ['color_scan', 'bw_scan', 'original'].forEach(m => {
+        const btn = document.getElementById(`scanFilterBtn-${m}`);
+        if (!btn) return;
+        if (m === _scanFilterMode) {
+          btn.className = 'scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-indigo-600 text-white border-indigo-600 shadow-sm transition';
+        } else {
+          btn.className = 'scan-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border bg-white text-slate-700 border-slate-300 hover:bg-slate-50 transition';
+        }
+      });
+      const strRow = document.getElementById('scanStrengthRow');
+      if (strRow) strRow.classList.toggle('hidden', _scanFilterMode === 'original');
+    }
+
+    function handleScannerImageSelect(input) {
+      const file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      if (!String(file.type || '').startsWith('image/')) {
+        showToast('請選擇圖片檔案', 'warn');
+        return;
+      }
+
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        // 限制來源最大邊為 2200px，兼顧清晰度與手機運算速度
+        const maxSide = 2200;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w >= h) { h = Math.round(h * (maxSide / w)); w = maxSide; }
+          else { w = Math.round(w * (maxSide / h)); h = maxSide; }
+        }
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+
+        _scanSourceCanvas = c;
+        _scanWarpedCanvas = null;
+        _scanCurrentDataUrl = '';
+        resetScannerCorners();
+        updateScannerModalUI();
+        drawScannerCropCanvas();
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        showToast('讀取圖片失敗，請換一張照片重試', 'error');
+      };
+      img.src = url;
+    }
+
+    function resetScannerCorners() {
+      if (!_scanSourceCanvas) return;
+      const w = _scanSourceCanvas.width;
+      const h = _scanSourceCanvas.height;
+      const mx = Math.round(w * 0.08);
+      const my = Math.round(h * 0.08);
+      _scanCorners = [
+        { x: mx, y: my },
+        { x: w - mx, y: my },
+        { x: w - mx, y: h - my },
+        { x: mx, y: h - my }
+      ];
+      drawScannerCropCanvas();
+    }
+
+    function rotateScannerSource() {
+      if (!_scanSourceCanvas) return;
+      const oldC = _scanSourceCanvas;
+      const newC = document.createElement('canvas');
+      newC.width = oldC.height;
+      newC.height = oldC.width;
+      const ctx = newC.getContext('2d');
+      ctx.translate(newC.width / 2, newC.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(oldC, -oldC.width / 2, -oldC.height / 2);
+      _scanSourceCanvas = newC;
+      resetScannerCorners();
+      drawScannerCropCanvas();
+    }
+
+    function drawScannerCropCanvas() {
+      const canvas = document.getElementById('scanCropCanvas');
+      if (!canvas || !_scanSourceCanvas) return;
+
+      const maxDisplayW = Math.min(window.innerWidth - 56, 660);
+      const maxDisplayH = Math.min(window.innerHeight * 0.46, 440);
+      const sw = _scanSourceCanvas.width;
+      const sh = _scanSourceCanvas.height;
+      const scale = Math.min(maxDisplayW / sw, maxDisplayH / sh, 1);
+      _scanDisplayScale = scale;
+
+      const dw = Math.max(120, Math.round(sw * scale));
+      const dh = Math.max(120, Math.round(sh * scale));
+      if (canvas.width !== dw || canvas.height !== dh) {
+        canvas.width = dw;
+        canvas.height = dh;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, dw, dh);
+      ctx.drawImage(_scanSourceCanvas, 0, 0, dw, dh);
+
+      if (_scanCorners.length !== 4) return;
+      const pts = _scanCorners.map(p => ({ x: p.x * scale, y: p.y * scale }));
+
+      // 半透明遮罩（外部變暗、內部清晰）
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+      ctx.beginPath();
+      ctx.rect(0, 0, dw, dh);
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[3].x, pts[3].y);
+      ctx.lineTo(pts[2].x, pts[2].y);
+      ctx.lineTo(pts[1].x, pts[1].y);
+      ctx.closePath();
+      ctx.fill('evenodd');
+      ctx.restore();
+
+      // 裁切邊框線
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.stroke();
+
+      // 四個角點拖曳圓鈕
+      pts.forEach((p, idx) => {
+        const active = idx === _scanDragIdx;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, active ? 15 : 12, 0, Math.PI * 2);
+        ctx.fillStyle = active ? 'rgba(245, 158, 11, 0.92)' : 'rgba(56, 189, 248, 0.88)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // 拖曳時於左上角繪製 2.2 倍放大鏡，方便手機精準對齊紙角
+      if (_scanDragIdx >= 0 && _scanDragIdx < 4) {
+        const sp = _scanCorners[_scanDragIdx];
+        const loupeR = 46;
+        const lx = loupeR + 10;
+        const ly = loupeR + 10;
+        const sampleR = 38;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2);
+        ctx.drawImage(
+          _scanSourceCanvas,
+          sp.x - sampleR, sp.y - sampleR, sampleR * 2, sampleR * 2,
+          lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2
+        );
+        // 十字準星
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(lx - 14, ly); ctx.lineTo(lx + 14, ly);
+        ctx.moveTo(lx, ly - 14); ctx.lineTo(lx, ly + 14);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function bindScannerCanvasEvents() {
+      if (_scanPointerBound) return;
+      const canvas = document.getElementById('scanCropCanvas');
+      if (!canvas) return;
+      _scanPointerBound = true;
+
+      function getCanvasPoint(evt) {
+        const rect = canvas.getBoundingClientRect();
+        const cx = (evt.clientX - rect.left) * (canvas.width / Math.max(rect.width, 1));
+        const cy = (evt.clientY - rect.top) * (canvas.height / Math.max(rect.height, 1));
+        return { cx, cy };
+      }
+
+      canvas.addEventListener('pointerdown', evt => {
+        if (!_scanSourceCanvas || _scanCorners.length !== 4) return;
+        evt.preventDefault();
+        const { cx, cy } = getCanvasPoint(evt);
+        let bestIdx = -1;
+        let bestDist = 42; // 觸控友善感應半徑
+        _scanCorners.forEach((p, idx) => {
+          const d = Math.hypot(p.x * _scanDisplayScale - cx, p.y * _scanDisplayScale - cy);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = idx;
+          }
+        });
+        if (bestIdx >= 0) {
+          _scanDragIdx = bestIdx;
+          try { canvas.setPointerCapture(evt.pointerId); } catch (_) {}
+          drawScannerCropCanvas();
+        }
+      });
+
+      canvas.addEventListener('pointermove', evt => {
+        if (_scanDragIdx < 0 || !_scanSourceCanvas) return;
+        evt.preventDefault();
+        const { cx, cy } = getCanvasPoint(evt);
+        const sx = Math.max(0, Math.min(_scanSourceCanvas.width, cx / _scanDisplayScale));
+        const sy = Math.max(0, Math.min(_scanSourceCanvas.height, cy / _scanDisplayScale));
+        _scanCorners[_scanDragIdx] = { x: sx, y: sy };
+        drawScannerCropCanvas();
+      });
+
+      function endDrag(evt) {
+        if (_scanDragIdx < 0) return;
+        _scanDragIdx = -1;
+        try { canvas.releasePointerCapture(evt.pointerId); } catch (_) {}
+        drawScannerCropCanvas();
+      }
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+    }
+
+    // 求解 8x8 線性方程組（高斯消去法＋部分選主元），取得透視變換矩陣 H
+    function solveHomographyMatrix(srcPts, dstPts) {
+      const A = [];
+      const b = [];
+      for (let i = 0; i < 4; i++) {
+        const sx = srcPts[i].x, sy = srcPts[i].y;
+        const dx = dstPts[i].x, dy = dstPts[i].y;
+        A.push([sx, sy, 1, 0, 0, 0, -dx * sx, -dx * sy]);
+        b.push(dx);
+        A.push([0, 0, 0, sx, sy, 1, -dy * sx, -dy * sy]);
+        b.push(dy);
+      }
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        let maxRow = i;
+        for (let k = i + 1; k < n; k++) {
+          if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+        }
+        [A[i], A[maxRow]] = [A[maxRow], A[i]];
+        [b[i], b[maxRow]] = [b[maxRow], b[i]];
+        const pivot = A[i][i] || 1e-12;
+        for (let k = i + 1; k < n; k++) {
+          const factor = A[k][i] / pivot;
+          for (let j = i; j < n; j++) A[k][j] -= factor * A[i][j];
+          b[k] -= factor * b[i];
+        }
+      }
+      const h = new Array(n).fill(0);
+      for (let i = n - 1; i >= 0; i--) {
+        let sum = b[i];
+        for (let j = i + 1; j < n; j++) sum -= A[i][j] * h[j];
+        h[i] = sum / (A[i][i] || 1e-12);
+      }
+      return h; // [h0..h7], h8 = 1
+    }
+
+    // 執行四點透視校正（雙線性插值）
+    function performPerspectiveWarp(srcCanvas, corners) {
+      const [tl, tr, br, bl] = corners;
+      const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+      const botW = Math.hypot(br.x - bl.x, br.y - bl.y);
+      const leftH = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+      const rightH = Math.hypot(br.x - tr.x, br.y - tr.y);
+
+      let dstW = Math.max(200, Math.round(Math.max(topW, botW)));
+      let dstH = Math.max(200, Math.round(Math.max(leftH, rightH)));
+      const maxDim = 1654; // A4 約 150~200 DPI，文字銳利且不卡頓
+      if (dstW > maxDim || dstH > maxDim) {
+        if (dstW >= dstH) { dstH = Math.round(dstH * (maxDim / dstW)); dstW = maxDim; }
+        else { dstW = Math.round(dstW * (maxDim / dstH)); dstH = maxDim; }
+      }
+
+      const dstRect = [
+        { x: 0, y: 0 },
+        { x: dstW - 1, y: 0 },
+        { x: dstW - 1, y: dstH - 1 },
+        { x: 0, y: dstH - 1 }
+      ];
+      // 反推矩陣：從目標矩形每一點對應回原圖取樣
+      const H = solveHomographyMatrix(dstRect, corners);
+
+      const sw = srcCanvas.width;
+      const sh = srcCanvas.height;
+      const srcData = srcCanvas.getContext('2d').getImageData(0, 0, sw, sh).data;
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = dstW;
+      outCanvas.height = dstH;
+      const outCtx = outCanvas.getContext('2d');
+      const outImg = outCtx.createImageData(dstW, dstH);
+      const dstData = outImg.data;
+
+      const h0 = H[0], h1 = H[1], h2 = H[2], h3 = H[3], h4 = H[4], h5 = H[5], h6 = H[6], h7 = H[7];
+      const swMax = sw - 2;
+      const shMax = sh - 2;
+
+      for (let y = 0; y < dstH; y++) {
+        const y1 = h1 * y + h2;
+        const y4 = h4 * y + h5;
+        const y7 = h7 * y + 1;
+        let outPos = y * dstW * 4;
+
+        for (let x = 0; x < dstW; x++) {
+          const denom = h6 * x + y7;
+          const sx = (h0 * x + y1) / denom;
+          const sy = (h3 * x + y4) / denom;
+
+          if (sx >= 0 && sy >= 0 && sx <= swMax && sy <= shMax) {
+            const x0 = sx | 0;
+            const y0 = sy | 0;
+            const fx = sx - x0;
+            const fy = sy - y0;
+            const w00 = (1 - fx) * (1 - fy);
+            const w10 = fx * (1 - fy);
+            const w01 = (1 - fx) * fy;
+            const w11 = fx * fy;
+
+            const i00 = (y0 * sw + x0) * 4;
+            const i10 = i00 + 4;
+            const i01 = i00 + sw * 4;
+            const i11 = i01 + 4;
+
+            dstData[outPos]     = (srcData[i00]     * w00 + srcData[i10]     * w10 + srcData[i01]     * w01 + srcData[i11]     * w11) | 0;
+            dstData[outPos + 1] = (srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11) | 0;
+            dstData[outPos + 2] = (srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11) | 0;
+            dstData[outPos + 3] = 255;
+          } else {
+            dstData[outPos] = 255;
+            dstData[outPos + 1] = 255;
+            dstData[outPos + 2] = 255;
+            dstData[outPos + 3] = 255;
+          }
+          outPos += 4;
+        }
+      }
+      outCtx.putImageData(outImg, 0, 0);
+      return outCanvas;
+    }
+
+    // 積分圖（Summed-Area Table）區域去陰影與文字銳化濾鏡
+    function applyScannerClarityFilter(warpedCanvas, mode, strength) {
+      const w = warpedCanvas.width;
+      const h = warpedCanvas.height;
+      const outC = document.createElement('canvas');
+      outC.width = w;
+      outC.height = h;
+      const ctx = outC.getContext('2d');
+      ctx.drawImage(warpedCanvas, 0, 0);
+
+      if (mode === 'original') return outC;
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const total = w * h;
+
+      // 1. 建立灰階亮度積分圖（O(W*H) 快速估算紙張區域光照，淡化摺痕與陰影）
+      const stride = w + 1;
+      const sat = new Float64Array(stride * (h + 1));
+      const lum = new Uint8Array(total);
+
+      for (let y = 0; y < h; y++) {
+        let rowSum = 0;
+        const satRow = (y + 1) * stride;
+        const satPrev = y * stride;
+        const yOff = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = (yOff + x) * 4;
+          const yVal = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
+          lum[yOff + x] = yVal;
+          rowSum += yVal;
+          sat[satRow + x + 1] = sat[satPrev + x + 1] + rowSum;
+        }
+      }
+
+      const r = Math.max(12, Math.round(Math.min(w, h) * 0.045));
+      const sNorm = Math.max(0.15, Math.min(0.85, (Number(strength) || 50) / 100));
+
+      if (mode === 'bw_scan') {
+        // 黑白文件：去除背景陰影後拉高文字對比（平滑抗鋸齒，不生硬）
+        const whiteCut = 232 - sNorm * 28; // 約 208 ~ 228
+        const blackCut = 95 + sNorm * 70;  // 約 105 ~ 155
+        const span = Math.max(20, whiteCut - blackCut);
+
+        for (let y = 0; y < h; y++) {
+          const y1 = Math.max(0, y - r);
+          const y2 = Math.min(h - 1, y + r);
+          const r1 = y1 * stride;
+          const r2 = (y2 + 1) * stride;
+          const yOff = y * w;
+          for (let x = 0; x < w; x++) {
+            const x1 = Math.max(0, x - r);
+            const x2 = Math.min(w - 1, x + r);
+            const area = (x2 - x1 + 1) * (y2 - y1 + 1);
+            const bg = (sat[r2 + x2 + 1] - sat[r1 + x2 + 1] - sat[r2 + x1] + sat[r1 + x1]) / area;
+
+            const norm = (lum[yOff + x] / Math.max(bg, 32)) * 245;
+            let v = ((norm - blackCut) / span) * 255;
+            if (v < 0) v = 0;
+            else if (v > 255) v = 255;
+            const p = (yOff + x) * 4;
+            d[p] = d[p + 1] = d[p + 2] = v | 0;
+          }
+        }
+      } else {
+        // 清晰彩掃（Magic Color）：白底提亮、保留紅藍印章與手寫簽名色彩並增強字跡對比
+        const contrast = 1.12 + sNorm * 0.45;
+        const whiteClip = 236 - sNorm * 18;
+
+        for (let y = 0; y < h; y++) {
+          const y1 = Math.max(0, y - r);
+          const y2 = Math.min(h - 1, y + r);
+          const r1 = y1 * stride;
+          const r2 = (y2 + 1) * stride;
+          const yOff = y * w;
+          for (let x = 0; x < w; x++) {
+            const x1 = Math.max(0, x - r);
+            const x2 = Math.min(w - 1, x + r);
+            const area = (x2 - x1 + 1) * (y2 - y1 + 1);
+            const bg = (sat[r2 + x2 + 1] - sat[r1 + x2 + 1] - sat[r2 + x1] + sat[r1 + x1]) / area;
+
+            const gain = Math.min(2.4, 246 / Math.max(bg, 45));
+            const p = (yOff + x) * 4;
+            let nr = d[p] * gain;
+            let ng = d[p + 1] * gain;
+            let nb = d[p + 2] * gain;
+
+            // 接近白底紙張處柔和漂白，深色字跡與彩色印章保留並拉高對比
+            nr = ((nr - 128) * contrast + 128) * (255 / whiteClip);
+            ng = ((ng - 128) * contrast + 128) * (255 / whiteClip);
+            nb = ((nb - 128) * contrast + 128) * (255 / whiteClip);
+
+            d[p]     = nr < 0 ? 0 : (nr > 255 ? 255 : nr | 0);
+            d[p + 1] = ng < 0 ? 0 : (ng > 255 ? 255 : ng | 0);
+            d[p + 2] = nb < 0 ? 0 : (nb > 255 ? 255 : nb | 0);
+          }
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+      return outC;
+    }
+
+    function runScannerWarpAndPreview() {
+      if (!_scanSourceCanvas || _scanCorners.length !== 4) {
+        showToast('請先選擇或拍攝照片', 'warn');
+        return;
+      }
+      _scanWarpedCanvas = performPerspectiveWarp(_scanSourceCanvas, _scanCorners);
+      renderScannerFilteredPreview();
+    }
+
+    function renderScannerFilteredPreview() {
+      if (!_scanWarpedCanvas) return;
+      const filteredCanvas = applyScannerClarityFilter(_scanWarpedCanvas, _scanFilterMode, _scanStrength);
+      _scanCurrentDataUrl = filteredCanvas.toDataURL('image/jpeg', 0.86);
+      _scanCurrentW = filteredCanvas.width;
+      _scanCurrentH = filteredCanvas.height;
+
+      const imgEl = document.getElementById('scanPreviewImg');
+      if (imgEl) imgEl.src = _scanCurrentDataUrl;
+      updateScannerModalUI();
+    }
+
+    function setScannerFilter(mode) {
+      _scanFilterMode = mode;
+      renderScannerFilteredPreview();
+    }
+
+    let _scanStrengthTimer = null;
+    function onScannerStrengthChange(val) {
+      _scanStrength = Number(val) || 50;
+      const lbl = document.getElementById('scanStrengthVal');
+      if (lbl) lbl.textContent = _scanStrength + '%';
+      clearTimeout(_scanStrengthTimer);
+      _scanStrengthTimer = setTimeout(() => {
+        renderScannerFilteredPreview();
+      }, 90);
+    }
+
+    function backToScannerCrop() {
+      _scanCurrentDataUrl = '';
+      updateScannerModalUI();
+      drawScannerCropCanvas();
+    }
+
+    function addCurrentScanPageToQueue() {
+      if (!_scanCurrentDataUrl) return;
+      _scanPages.push({
+        dataUrl: _scanCurrentDataUrl,
+        width: _scanCurrentW,
+        height: _scanCurrentH
+      });
+      _scanSourceCanvas = null;
+      _scanWarpedCanvas = null;
+      _scanCurrentDataUrl = '';
+      updateScannerModalUI();
+      showToast(`已加入第 ${_scanPages.length} 頁（可繼續拍下一頁，或點右下角產生 PDF）`, 'success');
+    }
+
+    function renderScannerPagesQueue() {
+      const box = document.getElementById('scanPagesQueueList');
+      if (!box) return;
+      box.innerHTML = _scanPages.map((pg, idx) => `
+        <div class="shrink-0 w-20 bg-slate-50 border border-slate-200 rounded-xl p-1.5 flex flex-col items-center gap-1">
+          <img src="${pg.dataUrl}" alt="第${idx + 1}頁" class="w-16 h-20 object-contain bg-white rounded border border-slate-200" />
+          <div class="text-[10px] font-bold text-slate-600">第 ${idx + 1} 頁</div>
+          <div class="flex items-center gap-1">
+            ${idx > 0 ? `<button type="button" onclick="moveScanPage(${idx}, -1)" class="px-1 py-0.5 rounded bg-slate-200 text-[10px]">◀</button>` : ''}
+            ${idx < _scanPages.length - 1 ? `<button type="button" onclick="moveScanPage(${idx}, 1)" class="px-1 py-0.5 rounded bg-slate-200 text-[10px]">▶</button>` : ''}
+            <button type="button" onclick="removeScanPage(${idx})" class="px-1 py-0.5 rounded bg-rose-100 text-rose-600 text-[10px] font-bold">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function moveScanPage(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= _scanPages.length) return;
+      [_scanPages[idx], _scanPages[target]] = [_scanPages[target], _scanPages[idx]];
+      renderScannerPagesQueue();
+    }
+
+    function removeScanPage(idx) {
+      _scanPages.splice(idx, 1);
+      updateScannerModalUI();
+    }
+
+    function clearAllScanPages() {
+      _scanPages = [];
+      updateScannerModalUI();
+    }
+
+    function finalizeScannerPdfToOrder() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF 產生元件載入中，請稍候 2 秒再試', 'warn');
+        return;
+      }
+
+      // 若使用者還在預覽中或剛拉好四角，貼心自動收錄為最後一頁
+      if (_scanPages.length === 0) {
+        if (_scanCurrentDataUrl) {
+          _scanPages.push({ dataUrl: _scanCurrentDataUrl, width: _scanCurrentW, height: _scanCurrentH });
+        } else if (_scanSourceCanvas && _scanCorners.length === 4) {
+          const wC = performPerspectiveWarp(_scanSourceCanvas, _scanCorners);
+          const fC = applyScannerClarityFilter(wC, _scanFilterMode, _scanStrength);
+          _scanPages.push({ dataUrl: fC.toDataURL('image/jpeg', 0.86), width: fC.width, height: fC.height });
+        }
+      } else if (_scanCurrentDataUrl) {
+        _scanPages.push({ dataUrl: _scanCurrentDataUrl, width: _scanCurrentW, height: _scanCurrentH });
+      }
+
+      if (_scanPages.length === 0) {
+        showToast('請先拍照或選擇至少一張文件照片', 'warn');
+        return;
+      }
+
+      try {
+        const { jsPDF } = window.jspdf;
+        let pdf = null;
+
+        _scanPages.forEach((pg, idx) => {
+          const isLandscape = pg.width > pg.height * 1.1;
+          const orient = isLandscape ? 'l' : 'p';
+          if (idx === 0) {
+            pdf = new jsPDF({ orientation: orient, unit: 'mm', format: 'a4', compress: true });
+          } else {
+            pdf.addPage('a4', orient);
+          }
+
+          const pageW = pdf.internal.pageSize.getWidth();
+          const pageH = pdf.internal.pageSize.getHeight();
+          const margin = 5;
+          const availW = pageW - margin * 2;
+          const availH = pageH - margin * 2;
+
+          const ratio = Math.min(availW / pg.width, availH / pg.height);
+          const drawW = pg.width * ratio;
+          const drawH = pg.height * ratio;
+          const x = (pageW - drawW) / 2;
+          const y = (pageH - drawH) / 2;
+
+          pdf.addImage(pg.dataUrl, 'JPEG', x, y, drawW, drawH, undefined, 'MEDIUM');
+        });
+
+        let rawName = ((document.getElementById('scanPdfNameInput') || {}).value || '').trim();
+        if (!rawName) rawName = `掃描文件_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.pdf`;
+        if (!/\.pdf$/i.test(rawName)) rawName += '.pdf';
+
+        const pdfBlob = pdf.output('blob');
+        const pdfFile = new File([pdfBlob], rawName, { type: 'application/pdf' });
+
+        _editingAttachments.push({
+          id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          orderId: (document.getElementById('f_id') || {}).value ? document.getElementById('f_id').value.trim() : '',
+          name: rawName,
+          type: 'application/pdf',
+          size: pdfFile.size,
+          addedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          blob: pdfFile,
+          isNew: true,
+          previewUrl: ''
+        });
+
+        const totalPages = _scanPages.length;
+        closeDocScannerModal();
+        renderOrderAttachmentsList();
+        showToast(`✅ 已掃描並產生 ${totalPages} 頁 PDF「${rawName}」（請按「儲存訂單」上傳雲端）`, 'success');
+      } catch (err) {
+        console.error('產生掃描 PDF 失敗：', err);
+        showToast('產生 PDF 失敗：' + err.message, 'error');
+      }
     }
 
     if (document.readyState === 'loading') {
