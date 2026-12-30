@@ -1,0 +1,25 @@
+{
+  "name": "鳳山所訂單資料管理系統",
+  "short_name": "鳳山所訂單",
+  "description": "鳳山營業所新車訂單、領牌進度、年度結算與保證書簽收管理系統",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
