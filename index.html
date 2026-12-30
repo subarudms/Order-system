@@ -1812,6 +1812,14 @@
         .replace(/'/g, '&#39;');
     }
 
+    // 優先顯示領牌人名稱，若未填則顯示車主名稱
+    function getDisplayOwnerName(o) {
+      if (!o) return '';
+      const reg = String(o.regOwnerName || '').trim();
+      const cust = String(o.customerName || '').trim();
+      return reg || cust;
+    }
+
     function toHalfWidth(str) {
       return String(str == null ? '' : str).replace(/[\uFF01-\uFF5E]/g, ch =>
         String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)
@@ -2910,8 +2918,8 @@
               <div class="text-xs text-slate-500 font-mono mt-0.5">身:${escHtml(o.vin || '-')}</div>
             </td>
             <td class="py-2.5 px-3">
-              <div class="font-bold text-slate-900">${escHtml(o.customerName || '(未填車主)')}</div>
-              ${o.regOwnerName && o.regOwnerName !== o.customerName ? `<div class="text-xs text-slate-500">領牌：${escHtml(o.regOwnerName)}</div>` : ''}
+              <div class="font-bold text-slate-900">${escHtml(getDisplayOwnerName(o) || '(未填車主)')}</div>
+              ${o.regOwnerName && o.customerName && o.regOwnerName !== o.customerName ? `<div class="text-xs text-slate-500">車主：${escHtml(o.customerName)}</div>` : ''}
             </td>
             <td class="py-2.5 px-3">
               <div class="font-semibold text-slate-800">${escHtml(o.model || '-')} <span class="text-xs font-normal text-slate-500">${escHtml(o.color || '')}</span></div>
@@ -2953,7 +2961,7 @@
               <div>
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-white text-xs font-bold">${o.month}月</span>
-                  <span class="font-bold text-slate-900 text-base">${escHtml(o.customerName || '(未填車主)')}</span>
+                  <span class="font-bold text-slate-900 text-base">${escHtml(getDisplayOwnerName(o) || '(未填車主)')}</span>
                   ${o.isRegCar ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">領牌車</span>' : ''}
                   ${o.isCarryover ? '<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-xs font-semibold">殘單</span>' : ''}
                 </div>
@@ -3079,7 +3087,7 @@
       _viewingOrderId = o.id;
       clearViewingAttachmentUrls();
 
-      document.getElementById('ov_title').textContent = `${o.customerName || '(未填車主)'} — 訂單完整資料`;
+      document.getElementById('ov_title').textContent = `${getDisplayOwnerName(o) || '(未填車主)'} — 訂單完整資料`;
       document.getElementById('ov_subtitle').textContent = `${o.year}年 ${o.month}月 ｜ 業務：${o.sales || '-'}${o.actualSales && o.actualSales !== o.sales ? '（實際：' + o.actualSales + '）' : ''}`;
 
       const val = v => (v !== undefined && v !== null && String(v).trim() !== '') ? escHtml(v) : '<span class="text-slate-300">—</span>';
@@ -3758,7 +3766,7 @@
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-xs font-bold">${o.month}月</span>
                 <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold">企:${escHtml(o.entNo || '-')}</span>
-                <span class="font-bold text-slate-900">${escHtml(o.customerName || '(未填車主)')}</span>
+                <span class="font-bold text-slate-900">${escHtml(getDisplayOwnerName(o) || '(未填車主)')}</span>
                 <span class="px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(o.status)}">${escHtml(o.status || '-')}</span>
               </div>
               <div class="text-xs text-slate-500">
@@ -4034,7 +4042,7 @@
         list.innerHTML = sorted.map(o => `
           <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
             <div class="text-xs">
-              <span class="font-bold text-slate-800">${o.month}月｜${escHtml(o.customerName || '(未填車主)')}</span>
+              <span class="font-bold text-slate-800">${o.month}月｜${escHtml(getDisplayOwnerName(o) || '(未填車主)')}</span>
               <span class="text-slate-500 ml-1">${escHtml(o.model || '')} ｜業務:${escHtml(o.sales || '-')} ｜訂車:${escHtml(o.orderDate || '-')}</span>
             </div>
             <input data-ent-id="${escHtml(o.id)}" type="text" value="${escHtml(o.entNo || '')}" placeholder="輸入契編" class="batch-ent-input w-32 px-2.5 py-1 rounded-lg border border-indigo-300 bg-white font-mono text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -4457,8 +4465,8 @@
         if (bCur !== aCur) return bCur - aCur;
         if (Number(b.year) !== Number(a.year)) return Number(b.year) - Number(a.year);
         if (Number(b.month) !== Number(a.month)) return Number(b.month) - Number(a.month);
-        const aScore = (a.plate ? 2 : 0) + (a.customerName ? 1 : 0) + (a.sales ? 1 : 0);
-        const bScore = (b.plate ? 2 : 0) + (b.customerName ? 1 : 0) + (b.sales ? 1 : 0);
+        const aScore = (a.plate ? 2 : 0) + (getDisplayOwnerName(a) ? 1 : 0) + (a.sales ? 1 : 0);
+        const bScore = (b.plate ? 2 : 0) + (getDisplayOwnerName(b) ? 1 : 0) + (b.sales ? 1 : 0);
         return bScore - aScore;
       });
       return matches[0];
@@ -4483,7 +4491,7 @@
         const key = oNo.toUpperCase();
         if (seen.has(key)) continue;
         seen.add(key);
-        const label = [o.customerName, o.plate, o.sales].filter(Boolean).join(' / ');
+        const label = [getDisplayOwnerName(o), o.plate, o.sales].filter(Boolean).join(' / ');
         opts.push(`<option value="${escHtml(oNo)}" label="${escHtml(label)}"></option>`);
       }
       dl.innerHTML = opts.join('');
@@ -4581,7 +4589,7 @@
         const matched = findOrderByOrderNo(trimmed);
         if (matched) {
           row.plate = matched.plate || '';
-          row.customerName = matched.customerName || '';
+          row.customerName = getDisplayOwnerName(matched);
           row.sales = matched.sales || ''; // 嚴格帶入「銷售業代」，非實際業務 actualSales
           row.matchedOrderId = matched.id || '';
           row.matchStatus = 'found';
