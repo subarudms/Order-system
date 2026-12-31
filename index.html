@@ -124,6 +124,7 @@
       #addYearModal,
       #attachmentPreviewModal,
       #docScannerModal,
+      #carryoverModal,
       #confirmModal {
         display: none !important;
       }
@@ -255,7 +256,8 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 pt-1 border-t border-slate-100">
           <div id="ordersSummaryText" class="font-medium text-slate-700">載入中...</div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="openCarryoverModal()" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold transition">📥 結轉上月／跨年未領牌殘單</button>
             <button type="button" onclick="clearOrderFilters()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">清除篩選</button>
           </div>
         </div>
@@ -312,8 +314,8 @@
             <span class="font-medium text-slate-700">依契編去重（跨月殘單取最新月份狀態）</span>
           </label>
           <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="regCurrentYearOnlyChk" type="checkbox" checked onchange="renderRegTable()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
-            <span class="font-medium text-slate-700">僅計本年度契編（排除跨年舊契編）</span>
+            <input id="regCurrentYearOnlyChk" type="checkbox" onchange="renderRegTable()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+            <span class="font-medium text-slate-700">僅計本年度契編（勾選才排除跨年舊契編）</span>
           </label>
         </div>
 
@@ -663,8 +665,8 @@
             <span class="font-medium text-slate-700">依契編去重（跨月殘單取最新月份狀態）</span>
           </label>
           <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="cs_curYearOnlyChk" type="checkbox" checked onchange="csOnOptionChange()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
-            <span class="font-medium text-slate-700">僅計本年度契編</span>
+            <input id="cs_curYearOnlyChk" type="checkbox" onchange="csOnOptionChange()" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+            <span class="font-medium text-slate-700">僅計本年度契編（勾選才排除跨年舊契編）</span>
           </label>
           <select id="cs_carTypeFilter" onchange="csOnOptionChange()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="all">全部車輛（一般車＋領牌車）</option>
@@ -1246,6 +1248,54 @@
         </div>
       </div>
       <div id="attPreviewBody" class="p-3 bg-slate-100 flex-1 overflow-auto flex items-center justify-center min-h-[60vh]"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 跨月／跨年未領牌殘單結轉 Modal ==================== -->
+  <div id="carryoverModal" class="hidden fixed inset-0 z-[54] modal-backdrop flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 class="font-bold text-base truncate">📥 跨月／跨年未領牌殘單結轉</h3>
+          <p class="text-[11px] text-slate-300 truncate">將上月（含去年 12 月）尚未領牌之缺車／進行中訂單結轉至新月份，原月份資料保留不動</p>
+        </div>
+        <button type="button" onclick="closeModal('carryoverModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs shrink-0 transition">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 space-y-3 text-sm bg-slate-50/50">
+        <!-- 來源與目標年月選擇 -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <div class="text-xs font-bold text-slate-600">來源月份（抓取未領牌訂單）</div>
+            <div class="flex items-center gap-2">
+              <select id="co_srcYear" onchange="renderCarryoverCandidates()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"></select>
+              <select id="co_srcMonth" onchange="renderCarryoverCandidates()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <div class="text-xs font-bold text-purple-700">結轉目標月份（進位到新月份）</div>
+            <div class="flex items-center gap-2">
+              <select id="co_dstYear" onchange="renderCarryoverCandidates()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-purple-300 bg-purple-50/40 text-sm font-semibold outline-none focus:ring-2 focus:ring-purple-500"></select>
+              <select id="co_dstMonth" onchange="renderCarryoverCandidates()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-purple-300 bg-purple-50/40 text-sm font-semibold outline-none focus:ring-2 focus:ring-purple-500"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div id="co_summaryText" class="text-xs sm:text-sm font-semibold text-slate-700">載入中...</div>
+          <div class="flex items-center gap-2 text-xs">
+            <button type="button" onclick="toggleAllCarryoverChecks(true)" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium">全選</button>
+            <button type="button" onclick="toggleAllCarryoverChecks(false)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium">全不選</button>
+          </div>
+        </div>
+
+        <div id="co_listBox" class="space-y-2"></div>
+      </div>
+
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+        <button type="button" onclick="closeModal('carryoverModal')" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs sm:text-sm font-medium transition">取消</button>
+        <button type="button" onclick="executeCarryoverOrders()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-semibold shadow transition">✅ 確認結轉至目標月份</button>
+      </div>
     </div>
   </div>
 
@@ -4813,7 +4863,7 @@
       const ctSel = document.getElementById('cs_carTypeFilter');
       if (kwInp) kwInp.value = '';
       if (dChk) dChk.checked = true;
-      if (yChk) yChk.checked = true;
+      if (yChk) yChk.checked = false;
       if (ctSel) ctSel.value = 'all';
       renderCustomStatTab();
     }
@@ -5899,6 +5949,163 @@
         console.error('產生掃描 PDF 失敗：', err);
         showToast('產生 PDF 失敗：' + err.message, 'error');
       }
+    }
+
+    // =========================================================================
+    // 16. 跨月／跨年未領牌殘單結轉模組（支援 115/12 -> 116/1 等跨年進位）
+    // =========================================================================
+    let _coCandidates = [];
+
+    function openCarryoverModal() {
+      const now = new Date();
+      const curRocY = now.getFullYear() - 1911;
+      const curM = now.getMonth() + 1;
+
+      // 預設目標年月：若目前停留在某個單月就以該年月為目標，否則以系統目前年月為目標
+      const dstY = activeMonth > 0 ? Number(settings.activeYear) : curRocY;
+      const dstM = activeMonth > 0 ? activeMonth : curM;
+      const srcY = dstM === 1 ? (dstY - 1) : dstY;
+      const srcM = dstM === 1 ? 12 : (dstM - 1);
+
+      const yearPool = Array.from(new Set([...settings.years, srcY, dstY, curRocY])).sort((a, b) => a - b);
+      const yOpts = yearPool.map(y => `<option value="${y}">${y}年</option>`).join('');
+      const mOpts = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join('');
+
+      document.getElementById('co_srcYear').innerHTML = yOpts;
+      document.getElementById('co_srcMonth').innerHTML = mOpts;
+      document.getElementById('co_dstYear').innerHTML = yOpts;
+      document.getElementById('co_dstMonth').innerHTML = mOpts;
+
+      document.getElementById('co_srcYear').value = String(srcY);
+      document.getElementById('co_srcMonth').value = String(srcM);
+      document.getElementById('co_dstYear').value = String(dstY);
+      document.getElementById('co_dstMonth').value = String(dstM);
+
+      renderCarryoverCandidates();
+      openModal('carryoverModal');
+    }
+
+    function renderCarryoverCandidates() {
+      const srcY = Number(document.getElementById('co_srcYear').value);
+      const srcM = Number(document.getElementById('co_srcMonth').value);
+      const dstY = Number(document.getElementById('co_dstYear').value);
+      const dstM = Number(document.getElementById('co_dstMonth').value);
+
+      const rules = settings.regRules || DEFAULT_SETTINGS.regRules;
+      const doneSet = new Set(rules.doneReg || []);
+
+      // 取得目標月份已存在的契編與訂單號（防止重複結轉）
+      const dstOrders = allOrders.filter(o => Number(o.year) === dstY && Number(o.month) === dstM);
+      const dstEntSet = new Set(dstOrders.map(o => extractCanonicalEntNo(o.entNo)).filter(Boolean));
+      const dstOrderNoSet = new Set(dstOrders.map(o => toHalfWidth(String(o.orderNo || '')).trim().toUpperCase()).filter(Boolean));
+
+      const srcOrders = allOrders.filter(o => Number(o.year) === srcY && Number(o.month) === srcM);
+      let skippedExist = 0;
+
+      _coCandidates = [];
+      srcOrders.forEach(o => {
+        const st = String(o.status || '').trim();
+        if (doneSet.has(st) || isCancelledStatus(st)) return;
+        const canonEnt = extractCanonicalEntNo(o.entNo);
+        const normOrderNo = toHalfWidth(String(o.orderNo || '')).trim().toUpperCase();
+        if ((canonEnt && dstEntSet.has(canonEnt)) || (normOrderNo && dstOrderNoSet.has(normOrderNo))) {
+          skippedExist++;
+          return;
+        }
+        _coCandidates.push(o);
+      });
+
+      const summaryEl = document.getElementById('co_summaryText');
+      if (srcY === dstY && srcM === dstM) {
+        summaryEl.textContent = '來源月份與目標月份相同，請選擇不同的目標月份';
+        document.getElementById('co_listBox').innerHTML = '<div class="py-8 text-center text-slate-400">請選擇不同的目標年月</div>';
+        return;
+      }
+
+      summaryEl.textContent = `從 ${srcY}年${srcM}月 找到 ${_coCandidates.length} 筆未領牌訂單可結轉至 ${dstY}年${dstM}月${skippedExist > 0 ? `（已略過目標月既有的 ${skippedExist} 筆）` : ''}`;
+
+      const box = document.getElementById('co_listBox');
+      if (_coCandidates.length === 0) {
+        box.innerHTML = '<div class="py-8 text-center text-emerald-700 font-medium bg-white rounded-xl border border-slate-200">✅ 此來源月份沒有需要結轉的未領牌訂單（或皆已存在於目標月份）</div>';
+        return;
+      }
+
+      box.innerHTML = _coCandidates.map((o, idx) => `
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-slate-200 hover:border-purple-300 cursor-pointer transition">
+          <input type="checkbox" checked data-co-idx="${idx}" class="co-item-chk mt-1 w-4 h-4 rounded text-purple-600 focus:ring-purple-500 shrink-0" />
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono text-xs font-semibold">企:${escHtml(o.entNo || '-')}</span>
+              <span class="font-bold text-slate-900">${escHtml(getDisplayOwnerName(o) || '(未填車主)')}</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(o.status)}">${escHtml(o.status || '未設定')}</span>
+            </div>
+            <div class="text-xs text-slate-500">
+              車型：${escHtml(o.model || '-')} ${escHtml(o.color || '')} ｜業務：${escHtml(o.sales || '-')} ｜單號：${escHtml(o.orderNo || '-')} ${o.note ? `｜備註：${escHtml(o.note)}` : ''}
+            </div>
+          </div>
+        </label>
+      `).join('');
+    }
+
+    function toggleAllCarryoverChecks(checked) {
+      document.querySelectorAll('.co-item-chk').forEach(el => { el.checked = !!checked; });
+    }
+
+    function executeCarryoverOrders() {
+      const srcY = Number(document.getElementById('co_srcYear').value);
+      const srcM = Number(document.getElementById('co_srcMonth').value);
+      const dstY = Number(document.getElementById('co_dstYear').value);
+      const dstM = Number(document.getElementById('co_dstMonth').value);
+
+      if (srcY === dstY && srcM === dstM) {
+        showToast('來源月份與目標月份不可相同', 'warn');
+        return;
+      }
+
+      const checkedBoxes = Array.from(document.querySelectorAll('.co-item-chk:checked'));
+      if (checkedBoxes.length === 0) {
+        showToast('請至少勾選一筆要結轉的訂單', 'warn');
+        return;
+      }
+
+      // 若目標年度尚未建立，自動建立並複製來源年度業務與車型名單
+      if (!settings.years.includes(dstY)) {
+        settings.years.push(dstY);
+        settings.years.sort((a, b) => a - b);
+        const yk = String(dstY);
+        if (!Array.isArray(settings.salesByYear[yk]) || settings.salesByYear[yk].length === 0) {
+          settings.salesByYear[yk] = [...getYearSales(srcY)];
+        }
+        if (!Array.isArray(settings.modelsByYear[yk]) || settings.modelsByYear[yk].length === 0) {
+          settings.modelsByYear[yk] = [...getYearModels(srcY)];
+        }
+      }
+
+      const newOrders = [];
+      checkedBoxes.forEach((chk, i) => {
+        const idx = Number(chk.getAttribute('data-co-idx'));
+        const src = _coCandidates[idx];
+        if (!src) return;
+        const cloned = JSON.parse(JSON.stringify(src));
+        cloned.id = `ord_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+        cloned.year = dstY;
+        cloned.month = dstM;
+        cloned.isCarryover = true;
+        newOrders.push(cloned);
+      });
+
+      allOrders = [...newOrders, ...allOrders];
+      settings.activeYear = dstY;
+      activeMonth = dstM;
+      currentOrderPage = 1;
+
+      syncMetaFromOrders(newOrders);
+      saveAllData();
+      closeModal('carryoverModal');
+      renderYearBar();
+      renderActiveTab();
+      showToast(`✅ 已成功結轉 ${newOrders.length} 筆未領牌殘單至 ${dstY}年${dstM}月`, 'success');
+      maybeAutoPushCloud();
     }
 
     if (document.readyState === 'loading') {
