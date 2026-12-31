@@ -1266,10 +1266,10 @@
         <!-- 來源與目標年月選擇 -->
         <div class="bg-white rounded-xl border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1">
-            <div class="text-xs font-bold text-slate-600">來源月份（抓取未領牌訂單）</div>
+            <div class="text-xs font-bold text-slate-600">來源月份（從此月抓取訂單）</div>
             <div class="flex items-center gap-2">
-              <select id="co_srcYear" onchange="renderCarryoverCandidates()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"></select>
-              <select id="co_srcMonth" onchange="renderCarryoverCandidates()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"></select>
+              <select id="co_srcYear" onchange="onCarryoverSourceChange()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"></select>
+              <select id="co_srcMonth" onchange="onCarryoverSourceChange()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-sm outline-none focus:ring-2 focus:ring-indigo-500"></select>
             </div>
           </div>
           <div class="space-y-1">
@@ -1278,6 +1278,40 @@
               <select id="co_dstYear" onchange="renderCarryoverCandidates()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-purple-300 bg-purple-50/40 text-sm font-semibold outline-none focus:ring-2 focus:ring-purple-500"></select>
               <select id="co_dstMonth" onchange="renderCarryoverCandidates()" class="flex-1 px-2.5 py-1.5 rounded-lg border border-purple-300 bg-purple-50/40 text-sm font-semibold outline-none focus:ring-2 focus:ring-purple-500"></select>
             </div>
+          </div>
+        </div>
+
+        <!-- 自訂轉月條件設定區 -->
+        <div class="bg-white rounded-xl border border-purple-200 p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-purple-800">🎛️ 自訂轉月條件（勾選要結轉的訂單狀態）：</span>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <button type="button" onclick="coSelectStatusPreset('default')" class="px-2 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 font-medium">預設（排除已領/退訂）</button>
+              <button type="button" onclick="coSelectStatusPreset('all')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">全選</button>
+              <button type="button" onclick="coSelectStatusPreset('none')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium">清空</button>
+            </div>
+          </div>
+          <div id="co_statusChips" class="flex flex-wrap gap-1.5"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+            <select id="co_carType" onchange="saveCarryoverPrefs(); renderCarryoverCandidates()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm outline-none focus:ring-2 focus:ring-purple-500">
+              <option value="all">全部車輛（一般車＋領牌車）</option>
+              <option value="gen">僅一般車</option>
+              <option value="reg">僅領牌車</option>
+            </select>
+            <input id="co_includeKw" type="text" oninput="renderCarryoverCandidates()" placeholder="只轉含關鍵字（如：正27、缺車）" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-purple-500" />
+            <input id="co_excludeKw" type="text" oninput="renderCarryoverCandidates()" placeholder="排除關鍵字（如：自領、暫緩）" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-rose-400" />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1 text-xs">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="co_skipDupChk" type="checkbox" checked onchange="saveCarryoverPrefs(); renderCarryoverCandidates()" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500" />
+              <span class="font-medium text-slate-700">自動略過目標月已存在的契編／訂單號</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="co_markCarryoverChk" type="checkbox" checked onchange="saveCarryoverPrefs()" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500" />
+              <span class="font-medium text-slate-700">結轉後自動標記為「殘單」</span>
+            </label>
           </div>
         </div>
 
@@ -5952,9 +5986,115 @@
     }
 
     // =========================================================================
-    // 16. 跨月／跨年未領牌殘單結轉模組（支援 115/12 -> 116/1 等跨年進位）
+    // 16. 跨月／跨年未領牌殘單結轉模組（支援自訂轉月條件＋跨年進位）
     // =========================================================================
+    const STORAGE_KEY_CARRYOVER_PREFS = 'fengshan_carryover_prefs_v1';
+    const CO_EMPTY_STATUS_TOKEN = '__EMPTY__';
     let _coCandidates = [];
+    let _coSelectedStatuses = new Set();
+    let _coPrefsLoaded = false;
+
+    function getCarryoverStatusPool(srcY, srcM) {
+      const set = new Set(settings.statuses || []);
+      allOrders.forEach(o => {
+        if (Number(o.year) === srcY && Number(o.month) === srcM) {
+          const st = String(o.status || '').trim();
+          if (st) set.add(st);
+        }
+      });
+      return [...Array.from(set), CO_EMPTY_STATUS_TOKEN];
+    }
+
+    function getDefaultCarryoverStatuses(pool) {
+      const rules = settings.regRules || DEFAULT_SETTINGS.regRules;
+      const doneSet = new Set(rules.doneReg || []);
+      const s = new Set();
+      pool.forEach(st => {
+        if (st === CO_EMPTY_STATUS_TOKEN) {
+          s.add(st);
+        } else if (!doneSet.has(st) && !isCancelledStatus(st)) {
+          s.add(st);
+        }
+      });
+      return s;
+    }
+
+    function saveCarryoverPrefs() {
+      try {
+        const prefs = {
+          statuses: Array.from(_coSelectedStatuses),
+          carType: (document.getElementById('co_carType') || {}).value || 'all',
+          skipDup: !!(document.getElementById('co_skipDupChk') || {}).checked,
+          markCarryover: !!(document.getElementById('co_markCarryoverChk') || {}).checked
+        };
+        localStorage.setItem(STORAGE_KEY_CARRYOVER_PREFS, JSON.stringify(prefs));
+      } catch (_) {}
+    }
+
+    function loadCarryoverPrefsIfNeeded(pool) {
+      if (_coPrefsLoaded) return;
+      _coPrefsLoaded = true;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_CARRYOVER_PREFS);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p && Array.isArray(p.statuses)) {
+            _coSelectedStatuses = new Set(p.statuses);
+          } else {
+            _coSelectedStatuses = getDefaultCarryoverStatuses(pool);
+          }
+          if (p && p.carType && document.getElementById('co_carType')) {
+            document.getElementById('co_carType').value = p.carType;
+          }
+          if (p && typeof p.skipDup === 'boolean' && document.getElementById('co_skipDupChk')) {
+            document.getElementById('co_skipDupChk').checked = p.skipDup;
+          }
+          if (p && typeof p.markCarryover === 'boolean' && document.getElementById('co_markCarryoverChk')) {
+            document.getElementById('co_markCarryoverChk').checked = p.markCarryover;
+          }
+          return;
+        }
+      } catch (_) {}
+      _coSelectedStatuses = getDefaultCarryoverStatuses(pool);
+    }
+
+    function renderCarryoverStatusChips() {
+      const srcY = Number(document.getElementById('co_srcYear').value);
+      const srcM = Number(document.getElementById('co_srcMonth').value);
+      const pool = getCarryoverStatusPool(srcY, srcM);
+      const box = document.getElementById('co_statusChips');
+      if (!box) return;
+      box.innerHTML = pool.map(st => {
+        const active = _coSelectedStatuses.has(st);
+        const label = st === CO_EMPTY_STATUS_TOKEN ? '(未填狀態)' : st;
+        return `<button type="button" onclick="coToggleStatus('${escHtml(st)}')" class="px-2.5 py-1 rounded-xl text-xs font-semibold border transition ${active ? 'bg-purple-600 text-white border-purple-600 shadow-sm' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}">${active ? '✓ ' : ''}${escHtml(label)}</button>`;
+      }).join('');
+    }
+
+    function coToggleStatus(st) {
+      if (_coSelectedStatuses.has(st)) _coSelectedStatuses.delete(st);
+      else _coSelectedStatuses.add(st);
+      saveCarryoverPrefs();
+      renderCarryoverStatusChips();
+      renderCarryoverCandidates();
+    }
+
+    function coSelectStatusPreset(preset) {
+      const srcY = Number(document.getElementById('co_srcYear').value);
+      const srcM = Number(document.getElementById('co_srcMonth').value);
+      const pool = getCarryoverStatusPool(srcY, srcM);
+      if (preset === 'default') _coSelectedStatuses = getDefaultCarryoverStatuses(pool);
+      else if (preset === 'all') _coSelectedStatuses = new Set(pool);
+      else _coSelectedStatuses = new Set();
+      saveCarryoverPrefs();
+      renderCarryoverStatusChips();
+      renderCarryoverCandidates();
+    }
+
+    function onCarryoverSourceChange() {
+      renderCarryoverStatusChips();
+      renderCarryoverCandidates();
+    }
 
     function openCarryoverModal() {
       const now = new Date();
@@ -5981,6 +6121,9 @@
       document.getElementById('co_dstYear').value = String(dstY);
       document.getElementById('co_dstMonth').value = String(dstM);
 
+      const pool = getCarryoverStatusPool(srcY, srcM);
+      loadCarryoverPrefsIfNeeded(pool);
+      renderCarryoverStatusChips();
       renderCarryoverCandidates();
       openModal('carryoverModal');
     }
@@ -5990,9 +6133,12 @@
       const srcM = Number(document.getElementById('co_srcMonth').value);
       const dstY = Number(document.getElementById('co_dstYear').value);
       const dstM = Number(document.getElementById('co_dstMonth').value);
-
-      const rules = settings.regRules || DEFAULT_SETTINGS.regRules;
-      const doneSet = new Set(rules.doneReg || []);
+      const carType = (document.getElementById('co_carType') || {}).value || 'all';
+      const skipDup = !!(document.getElementById('co_skipDupChk') || {}).checked;
+      const incRaw = toHalfWidth((document.getElementById('co_includeKw') || {}).value || '').trim().toLowerCase();
+      const excRaw = toHalfWidth((document.getElementById('co_excludeKw') || {}).value || '').trim().toLowerCase();
+      const incKws = incRaw ? incRaw.split(/[\s,，、;；]+/).filter(Boolean) : [];
+      const excKws = excRaw ? excRaw.split(/[\s,，、;；]+/).filter(Boolean) : [];
 
       // 取得目標月份已存在的契編與訂單號（防止重複結轉）
       const dstOrders = allOrders.filter(o => Number(o.year) === dstY && Number(o.month) === dstM);
@@ -6005,12 +6151,24 @@
       _coCandidates = [];
       srcOrders.forEach(o => {
         const st = String(o.status || '').trim();
-        if (doneSet.has(st) || isCancelledStatus(st)) return;
-        const canonEnt = extractCanonicalEntNo(o.entNo);
-        const normOrderNo = toHalfWidth(String(o.orderNo || '')).trim().toUpperCase();
-        if ((canonEnt && dstEntSet.has(canonEnt)) || (normOrderNo && dstOrderNoSet.has(normOrderNo))) {
-          skippedExist++;
-          return;
+        const stKey = st || CO_EMPTY_STATUS_TOKEN;
+        if (!_coSelectedStatuses.has(stKey)) return;
+        if (carType === 'gen' && o.isRegCar) return;
+        if (carType === 'reg' && !o.isRegCar) return;
+
+        if (incKws.length > 0 || excKws.length > 0) {
+          const hay = [o.customerName, o.regOwnerName, o.entNo, o.orderNo, o.model, o.color, o.sales, o.actualSales, o.note, o.status].join(' ').toLowerCase();
+          if (incKws.length > 0 && !incKws.some(kw => hay.includes(kw))) return;
+          if (excKws.length > 0 && excKws.some(kw => hay.includes(kw))) return;
+        }
+
+        if (skipDup) {
+          const canonEnt = extractCanonicalEntNo(o.entNo);
+          const normOrderNo = toHalfWidth(String(o.orderNo || '')).trim().toUpperCase();
+          if ((canonEnt && dstEntSet.has(canonEnt)) || (normOrderNo && dstOrderNoSet.has(normOrderNo))) {
+            skippedExist++;
+            return;
+          }
         }
         _coCandidates.push(o);
       });
@@ -6022,7 +6180,7 @@
         return;
       }
 
-      summaryEl.textContent = `從 ${srcY}年${srcM}月 找到 ${_coCandidates.length} 筆未領牌訂單可結轉至 ${dstY}年${dstM}月${skippedExist > 0 ? `（已略過目標月既有的 ${skippedExist} 筆）` : ''}`;
+      summaryEl.textContent = `依自訂條件從 ${srcY}年${srcM}月 找到 ${_coCandidates.length} 筆符合訂單可結轉至 ${dstY}年${dstM}月${skippedExist > 0 ? `（已略過目標月既有的 ${skippedExist} 筆）` : ''}`;
 
       const box = document.getElementById('co_listBox');
       if (_coCandidates.length === 0) {
@@ -6090,7 +6248,7 @@
         cloned.id = `ord_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`;
         cloned.year = dstY;
         cloned.month = dstM;
-        cloned.isCarryover = true;
+        if ((document.getElementById('co_markCarryoverChk') || {}).checked) cloned.isCarryover = true;
         newOrders.push(cloned);
       });
 
